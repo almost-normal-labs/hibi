@@ -35,7 +35,7 @@ if (demo) {
   const example = JSON.parse(readFileSync(join(import.meta.dirname, "ejemplo.json"), "utf8"));
   const init = function (seed) {
     const key = "minimal-class-manager:v1";
-    if (localStorage.getItem(key) !== null) return;
+
     const today = new Date();
     const day = (delta) => {
       const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + delta, 12);
@@ -47,13 +47,20 @@ if (demo) {
     const shift = (date) => day((original.indexOf(date) - 3) * 7);
     seed.settings.asOfDate = day(0);
     seed.settings.selectedMonth = day(0).slice(0, 7) + "-01";
-    for (const g of seed.groups) g.weeklySchedule[0].dayOfWeek = today.getDay();
+    for (const g of seed.groups) g.weeklySchedule[0].dayOfWeek = today.getDay() || 7;
     for (const r of seed.classLog) {
       r.classDate = shift(r.classDate);
       if (r.paymentDate) r.paymentDate = r.classDate;
     }
     for (const m of seed.grades) m.date = shift(m.date);
     seed.classSchedules[0].startDate = day(0);
+    const prior = localStorage.getItem(key);
+    if (prior !== null) {
+      // Only repair the exact untouched Sunday fixture the previous launcher generated.
+      const invalid = JSON.parse(JSON.stringify(seed));
+      for (const g of invalid.groups) g.weeklySchedule[0].dayOfWeek = 0;
+      if (prior !== JSON.stringify(invalid)) return;
+    }
     localStorage.setItem(key, JSON.stringify(seed));
     localStorage.setItem("hibi:language:v1", "es");
   };
