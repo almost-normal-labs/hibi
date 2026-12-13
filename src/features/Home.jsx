@@ -1,3 +1,4 @@
+import { Wallet, CalendarPlus, UsersRound, UserPlus } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useI18n } from "../i18n/index.jsx";
 import { Button, EmptyState, Segmented } from "../components/ui";
@@ -332,6 +333,29 @@ export default function Home({
 
   const openClass = (session, spotlight = null) =>
     openPage?.("classes", { type: "open-class", sessionKey: session.key, ...(spotlight ? { spotlight } : {}) });
+  const shortcuts = (
+    <div className="day-shortcuts">
+      {!today.students?.length ? (
+        <>
+          <Button icon={UserPlus} onClick={() => openPage?.("community", "add-individual")}>
+            {t("Individual lessons")}
+          </Button>
+          <Button icon={UsersRound} onClick={() => openPage?.("community", "add-group")}>
+            {t("Create a group")}
+          </Button>
+        </>
+      ) : (
+        <>
+          <Button icon={CalendarPlus} onClick={() => openPage?.("classes", "new-class")}>
+            {t("Schedule lesson")}
+          </Button>
+          <Button icon={Wallet} onClick={() => openPage?.("payments")}>
+            {t("Collect")}
+          </Button>
+        </>
+      )}
+    </div>
+  );
   const openHistory = (session) => openPage?.("classes", { type: "open-history-class", sessionKey: session.key });
   const openTracking = (metric, spotlight = null) =>
     openPage?.("grades", {
@@ -343,6 +367,7 @@ export default function Home({
   const runAttention = (item) => {
     const spotlight = attentionSpotlight(item);
     if (item.action.type === "record") return openClass(item.action.session, spotlight);
+    if (item.action.metric === "collections" && openPage) return openPage("payments", { status: "overdue" });
     if (item.action.type === "monthly") return openTracking("collections", spotlight);
     if (compact) return openTracking(item.action.metric, spotlight);
     if (period !== "monthly" && item.kind === "lowAttendance") setPeriod("monthly");
@@ -390,6 +415,7 @@ export default function Home({
         <header className="hi">
           <span className="overline">{formatLongDate(asOf, locale)}</span>
           <h1>{t("Hi, Teacher")}</h1>
+          {shortcuts}
         </header>
         <section aria-labelledby="home-today-title" data-onboarding-tour="home">
           <div className="sh">
@@ -454,6 +480,7 @@ export default function Home({
           {formatDayMonth(asOf, locale) ? `${formatLongDate(asOf, locale)} · ${formatTime(nowTime, locale)}` : ""}
         </span>
         <h1>{t(greetingKey(now))}</h1>
+        {shortcuts}
       </header>
 
       <section aria-labelledby="home-today-title" data-onboarding-tour="home">

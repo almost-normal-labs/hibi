@@ -139,16 +139,16 @@ export function useLostPaymentActions(actions) {
         ),
       ),
     /** «Cobrar»: what `allocatePayment` planned, in one change and one «Deshacer». */
-    collect: (studentId, studentName, plan) => {
+    collect: (studentId, studentName, plan, details = {}) => {
       const items = plan.items.map(({ debt, amount }) =>
         debt.kind === "class"
-          ? { kind: "class", classId: debt.classId }
-          : { kind: "monthly", studentId, groupId: debt.groupId, period: debt.period, amount },
+          ? { kind: "class", classId: debt.classId, amount, ...details }
+          : { kind: "monthly", studentId, groupId: debt.groupId, period: debt.period, amount, ...details },
       );
       const [only] = plan.items;
       const money = formatMoney(plan.applied, locale);
       const message =
-        plan.items.length !== 1
+        plan.items.length !== 1 || !only.full
           ? t("{name} paid {amount}", { name: studentName, amount: money })
           : only.debt.kind === "class"
             ? t("Class of {date} paid · {amount}", { date: shortDay(only.debt.date, locale), amount: money })
@@ -222,8 +222,21 @@ export function StudentDebts({
               <s className="debt-amount">{formatMoney(debt.amount, locale)}</s>
             ) : !editable ? (
               <span className="debt-amount">{formatMoney(debt.amount, locale)}</span>
+            ) : debt.abono > 0 ? (
+              <span className="fee-pay">
+                <span className="debt-amount">{formatMoney(debt.amount, locale)}</span>
+                <CollectButton
+                  studentId={studentId}
+                  studentName={studentName}
+                  rows={[debt]}
+                  lostActions={lostActions}
+                  busy={busy}
+                  variant="ghost"
+                  className="mbtn"
+                  detail={name}
+                />
+              </span>
             ) : (
-              // One tap settles the whole debt; an abono, or several at once, goes through «Cobrar».
               <span className="fee-pay">
                 <span className="debt-amount">{formatMoney(debt.amount, locale)}</span>
                 <button

@@ -1,5 +1,5 @@
-import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { BarChart3, CalendarDays, Home as HomeIcon, Settings as SettingsIcon, UsersRound } from "lucide-react";
+import { Suspense, useCallback, useMemo, useRef, useState } from "react";
+import { Wallet, BarChart3, CalendarDays, Home as HomeIcon, Settings as SettingsIcon, UsersRound } from "lucide-react";
 import { AccountMenu } from "./auth/AccountMenu";
 import { AppShell } from "./components/AppShell";
 import { ToastRegion } from "./components/ui";
@@ -22,17 +22,13 @@ import { shouldAutoStartOnboarding } from "./onboarding/onboardingModel";
 import "./i18n/screenTranslations.js";
 const NAV_ITEMS = [
   { id: "home", label: "Home", href: "/", icon: HomeIcon },
+  { id: "classes", label: "Classes", href: "/classes", icon: CalendarDays },
   { id: "community", label: "Community", href: "/community", icon: UsersRound },
-  {
-    id: "classes",
-    label: "Classes",
-    href: "/classes",
-    icon: CalendarDays,
-  },
+  { id: "payments", label: "Payments", href: "/payments", icon: Wallet },
   { id: "grades", label: "Tracking", href: "/progress", icon: BarChart3 },
   { id: "settings", label: "Settings", mobileLabel: "Adjustments", href: "/settings", icon: SettingsIcon },
 ];
-
+const Payments = preloadableLazy(() => import("./features/Payments"));
 // Each section renders at once when its chunk is already here (see preloadableLazy).
 const HomeScreen = preloadableLazy(() => import("./features/Home"));
 const Community = preloadableLazy(() => import("./features/Community"));
@@ -64,13 +60,6 @@ const NEW_DEPLOY_TOAST = Object.freeze({
   silent: true,
   message: "A new version of Hibi is available",
   action: Object.freeze({ label: "Reload", run: reloadPage }),
-});
-
-const PAYMENT_OVERVIEW_INTENT = Object.freeze({
-  type: "open-tracking",
-  tab: "payments",
-  paymentScope: "overview",
-  paymentChart: "projection",
 });
 
 function PageFallback() {
@@ -158,6 +147,8 @@ export default function ClassManagerApplication({
     [agendaState, manager.state, manager.derived, statisticsState, statisticsDerived],
   );
   const archivedGroupNames = useMemo(() => archivedGroups.map((group) => group.name), [archivedGroups]);
+  const drafts = useRef(new Map());
+  const filterCache = useRef(new Map());
   const [intent, setIntent] = useState(null);
   const [signingOut, setSigningOut] = useState(false);
   const [onboarding, setOnboarding] = useState(() => ({ open: shouldAutoStartOnboarding(manager.state), runId: 0 }));
@@ -261,11 +252,6 @@ export default function ClassManagerApplication({
     });
   }, [canReload, confirmLeave, notify, uiT]);
 
-  useEffect(() => {
-    if (page !== "payments") return;
-    if (navigate("grades", { replace: true })) setIntent(PAYMENT_OVERVIEW_INTENT);
-  }, [navigate, page]);
-
   const handleSignOut = useCallback(async () => {
     if (!onSignOut || signingOut) return;
     setSigningOut(true);
@@ -285,8 +271,10 @@ export default function ClassManagerApplication({
 
   const pageContent = useMemo(() => {
     const common = {
+      filterCache: filterCache.current,
+      navigationReason,
       ...manager,
-      intent: page === "payments" && !intent ? PAYMENT_OVERVIEW_INTENT : intent,
+      intent,
       clearIntent,
       navigate,
       openPage,
@@ -311,9 +299,9 @@ export default function ClassManagerApplication({
         />
       );
     }
-    if (page === "classes") return <Classes {...common} />;
-    if (page === "grades" || page === "payments")
-      return <Tracking {...common} state={statisticsState} derived={statisticsDerived} />;
+    if (page === "classes") return <Classes {...common} drafts={drafts.current} />;
+    if (page === "payments") return <Payments {...common} state={statisticsState} derived={statisticsDerived} />;
+    if (page === "grades") return <Tracking {...common} state={statisticsState} derived={statisticsDerived} />;
     if (page === "settings") return <Settings {...common} account={settingsAccount} />;
     return (
       <Home
@@ -336,6 +324,7 @@ export default function ClassManagerApplication({
     statisticsState,
     statisticsDerived,
     navigate,
+    navigationReason,
     onDeleteAccount,
     openOnboarding,
     openPage,
@@ -344,7 +333,7 @@ export default function ClassManagerApplication({
     settingsAccount,
   ]);
 
-  const shellPage = page === "students" || page === "groups" ? "community" : page === "payments" ? "grades" : page;
+  const shellPage = page === "students" || page === "groups" ? "community" : page;
 
   return (
     <>

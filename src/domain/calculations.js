@@ -1,3 +1,4 @@
+import { paidBetween } from "./receipts.js";
 import { roundMoney, sumMoney, moneyDifference } from "./money.js";
 import { attendanceBilling } from "./attendanceBilling.js";
 import { DEFAULT_SETTINGS, PAYMENT_STATUSES } from "./constants.js";
@@ -7,7 +8,6 @@ import {
   daysInMonth,
   endOfMonth,
   isDateOnly,
-  isDateInRange,
   minDateOnly,
   startOfMonth,
   startOfWeek,
@@ -90,10 +90,7 @@ function validPaymentAmount(row) {
 
 function amountCollectedInRange(rows, start, end) {
   if (!isDateOnly(start) || !isDateOnly(end) || start > end) return 0;
-  return sumMoney(
-    rows.filter((row) => isDateOnly(row?.paymentDate) && isDateInRange(row.paymentDate, start, end)),
-    validPaymentAmount,
-  );
+  return sumMoney(rows, (row) => paidBetween(row, start, end));
 }
 
 function appendToIndex(index, key, value) {
@@ -148,7 +145,7 @@ function chargeForContext(context, row, student, group) {
   // A class a monthly fee covers (even one recorded before the fee started) costs only what was
   // already paid for it, which the fee then discounts.
   if (monthlyFeeCovers(student, context.groupsById.get(row.groupId), row.classDate, { startedOnly: true }))
-    return isDateOnly(row.paymentDate) && row.paymentDate <= context.asOf ? validPaymentAmount(row) : 0;
+    return paidBetween(row, "", context.asOf);
   if (finiteNumber(row.appliedCharge)) return roundMoney(row.appliedCharge);
   const hours = finiteNumber(row.hours) ? row.hours : context.config.defaultClassHours;
   const rate = finiteNumber(row.appliedHourlyRate) ? row.appliedHourlyRate : rateForContext(context, student, group);
@@ -161,7 +158,7 @@ function balanceForContext(context, row, student, group) {
   const charge = chargeForContext(context, row, student, group);
   if (row.classDate > context.asOf || row.classStatus === "Cancelled" || charge === 0) return 0;
   if (!finiteNumber(charge)) return null;
-  const paid = isDateOnly(row.paymentDate) && row.paymentDate <= context.asOf ? validPaymentAmount(row) : 0;
+  const paid = paidBetween(row, "", context.asOf);
   return moneyDifference(charge, paid);
 }
 
@@ -188,6 +185,8 @@ function paymentStatusForContext(context, row, student, group) {
   if (lostForContext(context, row, student, group) > 0) return PAYMENT_STATUSES.LOST;
   if (paid > 0 && !hasPaymentDate) return PAYMENT_STATUSES.DATE_NEEDED;
   if (hasPaymentDate && paid === 0) return PAYMENT_STATUSES.AMOUNT_NEEDED;
+  if (row.receipts && paidBetween(row, "", context.asOf) > 0 && row.paymentDate > context.asOf)
+    return PAYMENT_STATUSES.PARTIAL;
   if (hasPaymentDate && row.paymentDate > context.asOf) return PAYMENT_STATUSES.FUTURE_PAYMENT_DATE;
   if (paid === 0) return row.classDate > context.asOf ? PAYMENT_STATUSES.SCHEDULED : PAYMENT_STATUSES.PENDING;
   if (finiteNumber(charge) && paid < charge) return PAYMENT_STATUSES.PARTIAL;
@@ -277,6 +276,7 @@ export function calculatePaymentStatus(state, row, asOfDate) {
   if (classLostAt(student, row.id, asOf) && calculateBalance(state, row, asOf) > 0) return PAYMENT_STATUSES.LOST;
   if (paid > 0 && !hasPaymentDate) return PAYMENT_STATUSES.DATE_NEEDED;
   if (hasPaymentDate && paid === 0) return PAYMENT_STATUSES.AMOUNT_NEEDED;
+  if (row.receipts && paidBetween(row, "", asOf) > 0 && row.paymentDate > asOf) return PAYMENT_STATUSES.PARTIAL;
   if (hasPaymentDate && row.paymentDate > asOf) return PAYMENT_STATUSES.FUTURE_PAYMENT_DATE;
   if (paid === 0) {
     return row.classDate > asOf ? PAYMENT_STATUSES.SCHEDULED : PAYMENT_STATUSES.PENDING;
@@ -304,7 +304,7 @@ function calculateBalance(state, row, asOf) {
   if (row.classDate > asOf || row.classStatus === "Cancelled" || charge === 0) return 0;
   if (!finiteNumber(charge)) return null;
 
-  const recognizedPayment = isDateOnly(row.paymentDate) && row.paymentDate <= asOf ? validPaymentAmount(row) : 0;
+  const recognizedPayment = paidBetween(row, "", asOf);
   return moneyDifference(charge, recognizedPayment);
 }
 
@@ -316,7 +316,7 @@ export function deriveClassLogRow(state, row, asOfDate, suppliedContext) {
   const config = context.config;
   const effectiveHours =
     row?.classStatus === "Cancelled" ? 0 : finiteNumber(row?.hours) ? row.hours : config.defaultClassHours;
-  const recognizedPaid = isDateOnly(row?.paymentDate) && row.paymentDate <= context.asOf ? validPaymentAmount(row) : 0;
+  const recognizedPaid = paidBetween(row, "", context.asOf);
 
   return {
     ...row,
@@ -350,10 +350,7 @@ function studentMetricsForRows(context, student, gradeRows, logRows, fallbackGro
   const outstanding = sumMoney(logRows, (row) =>
     outstandingForContext(context, row, student, context.groupsById.get(row?.groupId) ?? fallbackGroup),
   );
-  const paidThroughToday = sumMoney(
-    logRows.filter((row) => isDateOnly(row?.paymentDate) && row.paymentDate <= context.asOf),
-    validPaymentAmount,
-  );
+  const paidThroughToday = sumMoney(logRows, (row) => paidBetween(row, "", context.asOf));
 
   let latestFeedback = "";
   for (const row of gradeRows) {
@@ -590,11 +587,8 @@ export function deriveDashboard(state, asOfDate, suppliedContext) {
   const recentCollections = amountCollectedInRange(data.classLog, recentStart, asOf);
 
   const paidForFutureClasses = sumMoney(
-    data.classLog.filter(
-      (row) =>
-        isDateOnly(row?.classDate) && row.classDate > asOf && isDateOnly(row.paymentDate) && row.paymentDate <= asOf,
-    ),
-    validPaymentAmount,
+    data.classLog.filter((row) => isDateOnly(row?.classDate) && row.classDate > asOf),
+    (row) => paidBetween(row, "", asOf),
   );
 
   const dashboard = {

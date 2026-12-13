@@ -272,6 +272,8 @@ const EXPLICIT_TRANSLATIONS = Object.freeze({
   "or use an existing email account": "o usa una cuenta de correo existente",
   "Email address": "Correo electrónico",
   Password: "Contraseña",
+  "If your account uses a password, check your inbox for a reset link.":
+    "Si tu cuenta usa contraseña, revisa tu correo para restablecerla.",
   "New password": "Nueva contraseña",
   "Confirm password": "Confirmar contraseña",
   "Show password": "Mostrar contraseña",
@@ -1799,6 +1801,10 @@ const DYNAMIC_TRANSLATIONS = [
   [/^(.+), (\d+) classes$/, (match) => `${match[1]}, ${match[2]} ${Number(match[2]) === 1 ? "clase" : "clases"}`],
   [/^Classes on (.+)$/, (match) => `Clases del ${match[1]}`],
   [/^More options for (.+)$/, (match) => `Más opciones para ${match[1]}`],
+  [
+    /^Progress saved for (\d+) students?$/,
+    (match) => `Progreso guardado para ${match[1]} ${Number(match[1]) === 1 ? "alumno" : "alumnos"}`,
+  ],
   [
     /^Class saved for (\d+) students?$/,
     (match) => `Clase guardada para ${match[1]} ${Number(match[1]) === 1 ? "alumno" : "alumnos"}`,

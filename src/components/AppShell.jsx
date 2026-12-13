@@ -1,3 +1,4 @@
+import "./journey.css";
 import { useI18n } from "../i18n/index.jsx";
 import { cloneElement, isValidElement, useEffect, useRef } from "react";
 import { HibiLogo, HibiStamp } from "./BrandMark";
@@ -15,6 +16,8 @@ export function AppShell({
   const { t: uiT, language } = useI18n();
   const mainRef = useRef(null);
   const compact = useCompactViewport();
+  const settings = navItems.length > 5 ? navItems.find((item) => item.id === "settings") : null;
+  const primary = navItems.filter((item) => item !== settings);
   const go = (event, page) => {
     if (
       event?.defaultPrevented ||
@@ -74,7 +77,22 @@ export function AppShell({
           <a className="mobile-brand" href="/" onClick={(event) => go(event, "home")} aria-label={uiT("Hibi home")}>
             <HibiLogo height={34} />
           </a>
-          {compact ? <div className="topbar-tools">{placedToolbar("down")}</div> : null}
+          {compact ? (
+            <div className="topbar-tools">
+              {placedToolbar("down")}
+              {settings ? (
+                <a
+                  className="mobile-settings"
+                  href={settings.href}
+                  aria-label={uiT(language === "es" ? "Adjustments" : "Settings")}
+                  aria-current={activePage === "settings" ? "page" : undefined}
+                  onClick={(e) => go(e, "settings")}
+                >
+                  <settings.icon size={21} />
+                </a>
+              ) : null}
+            </div>
+          ) : null}
         </header>
         <main id="main-content" ref={mainRef} tabIndex={-1} className="hibi-main">
           <div className="route-stage" key={activePage}>
@@ -85,9 +103,9 @@ export function AppShell({
       <nav
         className="hibi-mobile-nav"
         aria-label={uiT("Mobile navigation")}
-        style={/** @type {import("react").CSSProperties} */ ({ "--mobile-nav-count": navItems.length })}
+        style={/** @type {import("react").CSSProperties} */ ({ "--mobile-nav-count": primary.length })}
       >
-        {navItems.map((item) => {
+        {primary.map((item) => {
           const Icon = item.icon;
           // The visible tab text is the accessible name, so «Ajustes» is also what screen readers announce.
           const label = uiT(item.mobileLabel && language === "es" ? item.mobileLabel : item.label);

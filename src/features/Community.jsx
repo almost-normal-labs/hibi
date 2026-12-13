@@ -1,3 +1,4 @@
+import { useRememberFilters, useReturnFilters } from "../hooks/useReturnFilters";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Archive, ChevronRight, Pencil, Plus, Search, Trash2, UsersRound } from "lucide-react";
 import { useI18n } from "../i18n/index.jsx";
@@ -26,7 +27,7 @@ import { periodOf, startGroupBilling } from "../domain/monthlyBilling";
 import { todayDateOnly } from "../domain/dates";
 import { StudentDebts, useLostPaymentActions } from "./LostPayments";
 import { studentDebtRows } from "./lostPaymentsModel";
-import { formatPercent, formatShortDate, monthLong } from "../utils/displayFormat";
+import { formatMoney, formatPercent, formatShortDate, monthLong } from "../utils/displayFormat";
 import { normalizeSearchText } from "../utils/searchText";
 import { buildClassWorkspaceSessionsForRange } from "./classesWorkspaceModel";
 import { addDays } from "../domain/dates";
@@ -69,7 +70,7 @@ const EMPTY_STUDENT = Object.freeze({
   fullName: "",
   avatarId: "cat",
   groupIds: [],
-  isIndividual: false,
+  isIndividual: Boolean(false),
   customHourlyRate: null,
   studentEmail: "",
   guardianPhone: "",
@@ -158,6 +159,8 @@ export default function Community({
   intent,
   clearIntent,
   initialView,
+  filterCache = undefined,
+  navigationReason = undefined,
   registerNavigationBlocker,
   archiveScope,
   openPage = undefined,
@@ -165,11 +168,13 @@ export default function Community({
   const { t, locale } = useI18n();
   const compact = useCompactViewport();
   const asOf = state.settings?.asOfDate || todayDateOnly();
-  const [view, setView] = useState(() => initialCommunityView(initialView));
-  const [query, setQuery] = useState("");
+  const previous = useReturnFilters(filterCache, navigationReason);
+  const [view, setView] = useState(() => previous.view || initialCommunityView(initialView));
+  const [query, setQuery] = useState(previous.query || "");
   const [studentArchivesOpen, setStudentArchivesOpen] = useState(false);
   const [groupArchivesOpen, setGroupArchivesOpen] = useState(false);
-  const [selected, setSelected] = useState(() => ({ type: "", id: "" }));
+  const [selected, setSelected] = useState(() => previous.selected || { type: "", id: "" });
+  useRememberFilters(filterCache, { view, query, selected });
   const [sheet, setSheet] = useState(null);
   // «Editar cobro», open while it holds a draft.
   const [billingDraft, setBillingDraft] = useState(null);
@@ -187,15 +192,36 @@ export default function Community({
   const lostActions = useLostPaymentActions(actions);
   // Seguimiento lists only active students: here is where an inactive student's debts can be settled.
   const debtsOf = (student) => (
-    <StudentDebts
-      studentId={student.id}
-      studentName={student.fullName}
-      rows={studentDebtRows(state, derived, { studentId: student.id, asOf })}
-      liveDate={asOf}
-      editable
-      heading="h3"
-      lostActions={lostActions}
-    />
+    <>
+      <div className="profile-actions">
+        {student.status !== "Inactive" ? (
+          <Button onClick={() => openPage?.("classes", { type: "plan", studentId: student.id })}>
+            {t("Individual lesson")}
+          </Button>
+        ) : null}
+        <Button
+          onClick={() =>
+            openPage?.("payments", { view: months.get(student.id)?.owed ? "due" : "history", studentId: student.id })
+          }
+        >
+          {t("View payments")}
+        </Button>
+        {student.status !== "Inactive" ? (
+          <Button onClick={() => openPage?.("grades", { type: "open-tracking", tab: "grades", studentId: student.id })}>
+            {t("Grades")}
+          </Button>
+        ) : null}
+      </div>
+      <StudentDebts
+        studentId={student.id}
+        studentName={student.fullName}
+        rows={studentDebtRows(state, derived, { studentId: student.id, asOf })}
+        liveDate={asOf}
+        editable
+        heading="h3"
+        lostActions={lostActions}
+      />
+    </>
   );
   const colsRef = useRef(/** @type {HTMLDivElement | null} */ (null));
   const revealDetail = useRef(false);
@@ -440,6 +466,7 @@ export default function Community({
     }
     if (intent === "students" || intent === "groups" || intent === "all") changeView(intent, { replace: true });
     if (intent === "add-student") openStudentEditor();
+    if (intent === "add-individual") openStudentEditor({ ...EMPTY_STUDENT, isIndividual: true });
     if (intent === "add-group") openGroupEditor();
     if (intent) clearIntent?.();
     // Intents are consumed once with the latest editor defaults.
@@ -597,8 +624,9 @@ export default function Community({
     const next = nextFor(group);
     if (next) openPage?.("classes", { type: "open-class", sessionKey: next.key });
   };
-  // The list names the student's groups only; what they owe or missed lives in their detail.
+  // The same amount appears on both sides of the compact breakpoint.
   const contextFor = (student) => ({
+    value: months.get(student.id)?.owed > 0 ? formatMoney(months.get(student.id).owed, locale) : "",
     text:
       student.status === "Inactive"
         ? `${student.code} · ${t("Inactive")}`
@@ -874,6 +902,24 @@ export default function Community({
       ? !visibleGroups.length && !visibleArchivedGroups.length
       : !visibleActive.length && !visibleInactive.length) && !(view === "all" && visibleGroups.length);
 
+  const groupActions = (g) => {
+    const enrolled = state.students.filter((s) => studentGroupIdsOf(s).includes(g.id));
+    const inactive = enrolled.filter((s) => s.status === "Inactive").length;
+    const active = enrolled.length - inactive;
+    return (
+      <div className="profile-actions">
+        <span className="member-counts">
+          {active} {t(active === 1 ? "active student" : "active students")} · {inactive}{" "}
+          {t(inactive === 1 ? "inactive student" : "inactive students")}
+        </span>
+        <Button onClick={() => openPage?.("classes", { type: "plan", group: g.id })}>{t("Schedule lesson")}</Button>
+        <Button onClick={() => openPage?.("payments", { group: g.id })}>{t("View payments")}</Button>
+        <Button onClick={() => openPage?.("grades", { type: "open-tracking", tab: "grades", group: g.id })}>
+          {t("Grades")}
+        </Button>
+      </div>
+    );
+  };
   const detail = selectedStudent ? (
     <StudentDetail
       student={selectedStudent}
@@ -897,22 +943,25 @@ export default function Community({
       saving={saving}
     />
   ) : selectedGroup ? (
-    <GroupDetail
-      key={selectedGroup.id}
-      group={selectedGroup}
-      members={selectedMembers}
-      summary={groupSummaries.get(selectedGroup.id)}
-      next={nextFor(selectedGroup)}
-      asOf={asOf}
-      state={state}
-      onEdit={() => openGroupEditor(selectedGroup)}
-      onEditBilling={() => openBillingEditor(selectedGroup)}
-      onChangeMembers={() => setMembersTarget(selectedGroup)}
-      onOpenStudent={(student) => select("student", student.id)}
-      onOpenNext={() => openNextClass(selectedGroup)}
-      onOpenTracking={() => openTracking(selectedGroup)}
-      onChangeBadge={(badge) => actions.setGroupBadge(selectedGroup.id, badge)}
-    />
+    <div className="group-context">
+      {groupActions(selectedGroup)}
+      <GroupDetail
+        key={selectedGroup.id}
+        group={selectedGroup}
+        members={selectedMembers}
+        summary={groupSummaries.get(selectedGroup.id)}
+        next={nextFor(selectedGroup)}
+        asOf={asOf}
+        state={state}
+        onEdit={() => openGroupEditor(selectedGroup)}
+        onEditBilling={() => openBillingEditor(selectedGroup)}
+        onChangeMembers={() => setMembersTarget(selectedGroup)}
+        onOpenStudent={(student) => select("student", student.id)}
+        onOpenNext={() => openNextClass(selectedGroup)}
+        onOpenTracking={() => openTracking(selectedGroup)}
+        onChangeBadge={(badge) => actions.setGroupBadge(selectedGroup.id, badge)}
+      />
+    </div>
   ) : (
     <section className="detail">
       <EmptyState
@@ -1210,6 +1259,8 @@ export default function Community({
                         <StudentAvatar avatarId={month.student.avatarId} name={month.student.fullName} decorative />
                       }
                       name={month.student.fullName}
+                      value={contextFor(month.student).value}
+                      valueTone={month.overdue ? "bad" : ""}
                       context={contextFor(month.student).text}
                       label={t("Open {name}", { name: month.student.fullName })}
                       onClick={() => select("student", month.student.id)}
@@ -1310,19 +1361,22 @@ export default function Community({
               saving={saving}
             />
           ) : sheetGroup ? (
-            <GroupSheet
-              group={sheetGroup}
-              members={focusMembers}
-              summary={groupSummaries.get(sheetGroup.id)}
-              next={nextFor(sheetGroup)}
-              asOf={asOf}
-              state={state}
-              onEditBilling={() => openBillingEditor(sheetGroup)}
-              onChangeMembers={() => setMembersTarget(sheetGroup)}
-              onOpenStudent={(student) => setSheet({ type: "student", id: student.id })}
-              onOpenTracking={() => openTracking(sheetGroup)}
-              onChangeBadge={(badge) => actions.setGroupBadge(sheetGroup.id, badge)}
-            />
+            <>
+              {groupActions(sheetGroup)}
+              <GroupSheet
+                group={sheetGroup}
+                members={focusMembers}
+                summary={groupSummaries.get(sheetGroup.id)}
+                next={nextFor(sheetGroup)}
+                asOf={asOf}
+                state={state}
+                onEditBilling={() => openBillingEditor(sheetGroup)}
+                onChangeMembers={() => setMembersTarget(sheetGroup)}
+                onOpenStudent={(student) => setSheet({ type: "student", id: student.id })}
+                onOpenTracking={() => openTracking(sheetGroup)}
+                onChangeBadge={(badge) => actions.setGroupBadge(sheetGroup.id, badge)}
+              />
+            </>
           ) : null}
         </BottomSheet>
         {overlays}

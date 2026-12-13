@@ -101,6 +101,10 @@ function AuthenticatedCloudApplication() {
         error={bootstrapError}
         captchaSiteKey={hCaptchaSiteKey}
         onGoogleSignIn={() => cloudAuth.signInWithGoogle()}
+        onForgotPassword={async ({ email, captchaToken }) => {
+          await cloudAuth.sendPasswordReset(email, { captchaToken });
+          return { message: "If your account uses a password, check your inbox for a reset link." };
+        }}
         onSignIn={({ email, password, captchaToken }) => cloudAuth.signIn({ email, password, captchaToken })}
       />
     );

@@ -2,7 +2,9 @@
   <img src="public/brand/hibi-logo-horizontal.svg" width="180" alt="Logotipo de Hibi" />
 </p>
 
-<h1 align="center">Hibi</h1>
+<h1 align="center">Hibi Jornada</h1>
+
+Esta rama local parte de [Hibi · daa25c1](https://github.com/erickxsan/hibi/commit/daa25c132f54a29db7a77b0b5c57cb5e0c06ecb5). Consulta [la guía de Jornada](docs/JORNADA.md) para abrir la demo, revisar las 21 decisiones y conocer los cambios del formato de datos v3.
 
 <p align="center">
   <strong>La gestión de tus clases, sin el ruido.</strong><br />
@@ -10,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://usehibi.pages.dev/"><strong>Probar Hibi</strong></a>
+  <a href="docs/JORNADA.md"><strong>Probar Jornada</strong></a>
   ·
   <a href="#capturas">Ver capturas</a>
   ·
@@ -47,7 +49,7 @@ Hibi es un compañero de trabajo sereno para quienes dan clases por su cuenta. R
 
 Cada grupo muestra su asistencia por clase, promedio, lo que falta por cobrar y un directorio listo para copiar correos. Los grupos pueden cobrarse por clase o por mensualidad.
 
-![Comunidad de Hibi con la ficha de un grupo: asistencia por clase, métricas del mes y directorio](docs/screenshots/hibi-community.png)
+![Directorio de alumnos y ficha de Comunidad](docs/screenshots/hibi-community.png)
 
 ### Una clase completa, en un solo flujo
 
@@ -59,13 +61,13 @@ Elige la clase en tu agenda y registra asistencia, pago y calificación por alum
 
 Filtra por periodo y grupo, explora los indicadores y toca un punto de la gráfica para ver a qué alumnos corresponde. Exporta todo a Excel.
 
-![Seguimiento de Hibi con el promedio por tarea y los alumnos con pendientes primero](docs/screenshots/hibi-tracking.png)
+![Seguimiento de Hibi con asistencia y detalle por alumno](docs/screenshots/hibi-tracking.png)
 
 ### Cobros y proyecciones de un vistazo
 
-Consulta lo cobrado, lo pendiente, lo vencido, las mensualidades del mes y la proyección del periodo desde el mismo centro de seguimiento.
+En Pagos puedes revisar saldos, registrar abonos con su fecha y método, anticipar mensualidades y consultar la proyección del mes. Análisis abre los informes de Seguimiento.
 
-![Pagos en Hibi con indicadores, mensualidades del mes y lo que se debe por alumno](docs/screenshots/hibi-payments.png)
+![Pagos en Hibi con filtros, importes y acciones de cobro por alumno](docs/screenshots/hibi-payments.png)
 
 ### Listo para el día a día
 

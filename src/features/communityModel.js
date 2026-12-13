@@ -1,3 +1,4 @@
+import { paidBetween } from "../domain/receipts.js";
 import { calculateOutstanding } from "../domain/calculations.js";
 import { roundMoney, sumMoney } from "../domain/money.js";
 import { addDays, isDateOnly, startOfMonth } from "../domain/dates";
@@ -74,10 +75,7 @@ export function studentMonth(state, derived, student, asOf, { groupId = "", char
       (!groupId || gradeGroupId(grade) === groupId),
   );
   const values = grades.map(gradeValue).filter((value) => value !== null);
-  const paidClasses = sumMoney(
-    derivedRows.filter((row) => row.paymentDate && row.paymentDate >= monthStart && row.paymentDate <= asOf),
-    (row) => row.amountPaid,
-  );
+  const paidClasses = sumMoney(derivedRows, (row) => paidBetween(row, monthStart, asOf));
   const paidMonthly = sumMoney(
     (student.monthlyPayments || []).filter(
       (item) => item.paidAt >= monthStart && item.paidAt <= asOf && (!groupId || item.groupId === groupId),
@@ -229,9 +227,7 @@ export function archivedGroupHistory(state, derived, group, members) {
     };
     if (["P", "L", "A"].includes(row.attendance)) current.total += 1;
     if (["P", "L"].includes(row.attendance)) current.present += 1;
-    current.collected = roundMoney(
-      current.collected + (row.paymentDate && row.paymentDate <= asOf ? row.amountPaid || 0 : 0),
-    );
+    current.collected = roundMoney(current.collected + paidBetween(row, "", asOf));
     sessions.set(key, current);
   });
   const grades = (state.grades || []).filter((grade) => gradeGroupId(grade) === group.id);
@@ -240,7 +236,7 @@ export function archivedGroupHistory(state, derived, group, members) {
     classes: sessions.size,
     attendance: ratio(recorded),
     absences: counted.filter((row) => row.attendance === "A").length,
-    collected: sumMoney(recorded, (row) => (row.paymentDate && row.paymentDate <= asOf ? row.amountPaid : 0)),
+    collected: sumMoney(recorded, (row) => paidBetween(row, "", asOf)),
     average: average(values),
     assignments: new Set(grades.map((grade) => `${grade.classSessionKey}|${grade.assessment}`)).size,
     outstanding: sumMoney(rows, (row) => row.outstanding),

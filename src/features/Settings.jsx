@@ -216,12 +216,18 @@ export default function Settings({
       groups: parsed.groups.length,
       grades: parsed.grades.length,
       classes: parsed.classLog.length,
+      schedules:
+        (parsed.classSchedules?.length || 0) +
+        (parsed.groups || []).reduce((sum, group) => sum + (group.weeklySchedule?.length || 0), 0),
     };
     const currentCounts = {
       students: state.students.length,
       groups: state.groups.length,
       grades: state.grades.length,
       classes: state.classLog.length,
+      schedules:
+        (state.classSchedules?.length || 0) +
+        (state.groups || []).reduce((sum, group) => sum + (group.weeklySchedule?.length || 0), 0),
     };
     const removals = Object.keys(counts).filter((key) => counts[key] < currentCounts[key]);
     setPendingImport({ name, text, counts, currentCounts, removals, encrypted, sourceRecoveryKey, sourcePassword });
@@ -550,7 +556,16 @@ export default function Settings({
                   {pendingImport.currentCounts.classes} → {pendingImport.counts.classes}
                 </dd>
               </div>
+              <div>
+                <dt>{uiT("Schedules")}</dt>
+                <dd>
+                  {pendingImport.currentCounts.schedules} → {pendingImport.counts.schedules}
+                </dd>
+              </div>
             </dl>
+            <Button icon={Download} onClick={encryption?.enabled ? actions.exportEncryptedBackup : actions.exportJson}>
+              {uiT("Download current copy")}
+            </Button>
             {pendingImport.removals.length ? (
               <Field label={uiT("Type RESTORE to confirm record removal")}>
                 <Input

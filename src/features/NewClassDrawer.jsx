@@ -47,16 +47,16 @@ function freeStartTime(state, date, minutes) {
   return minutesToTime(free ?? STARTING_TIMES[0]);
 }
 
-function initialDraft(asOfDate, state) {
+function initialDraft(asOfDate, state, target = null) {
   const group = (state.groups || []).find((item) => item.status !== "Inactive");
   const student = (state.students || []).find((item) => item.status !== "Inactive");
   const weekday = new Date(`${asOfDate}T00:00:00Z`).getUTCDay();
   const minutes = Math.round((Number(state.settings?.defaultClassHours) || 2) * 60);
   return {
     frequency: "once",
-    format: group ? "group" : "individual",
-    groupId: group?.id || "",
-    studentId: student?.id || "",
+    format: target?.studentId ? "individual" : group ? "group" : "individual",
+    groupId: target?.group || group?.id || "",
+    studentId: target?.studentId || student?.id || "",
     startDate: asOfDate,
     startTime: freeStartTime(state, asOfDate, minutes),
     minutes,
@@ -100,12 +100,20 @@ function slotsText(slots, locale) {
     .join(" · ");
 }
 
-export function NewClassDrawer({ open, onClose, state, asOfDate, actions, onEditGroupSchedule = undefined }) {
+export function NewClassDrawer({
+  open,
+  target = null,
+  onClose,
+  state,
+  asOfDate,
+  actions,
+  onEditGroupSchedule = undefined,
+}) {
   const { t, locale } = useI18n();
-  const [draft, setDraft] = useState(() => initialDraft(asOfDate, state));
+  const [draft, setDraft] = useState(() => initialDraft(asOfDate, state, target));
   const [saving, setSaving] = useState(false);
   useEffect(() => {
-    if (open) setDraft(initialDraft(asOfDate, state));
+    if (open) setDraft(initialDraft(asOfDate, state, target));
     // Only reset when the drawer opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);

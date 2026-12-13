@@ -187,7 +187,7 @@ test.describe("pagos perdidos en teléfono", () => {
   test("una clase perdida se abre desde la hoja del alumno y dice Perdida en Clases", async ({ page }) => {
     await seed(page);
     await page.goto("/progress");
-    await page.getByText("Pagos", { exact: true }).first().click();
+    await page.locator(".tracking-page").getByText("Pagos", { exact: true }).click();
     await page.getByText("Diego Mora", { exact: true }).first().click();
     await page.locator(".ssh-debt .lost-icon").click();
     await expect(page.locator(".ssh-debt.is-lost")).toHaveCount(1);
@@ -211,7 +211,7 @@ test.describe("pagos perdidos en teléfono", () => {
   test("la hoja del alumno usa el ícono y Perdidos abre por mes", async ({ page }) => {
     await seed(page);
     await page.goto("/progress");
-    await page.getByText("Pagos", { exact: true }).first().click();
+    await page.locator(".tracking-page").getByText("Pagos", { exact: true }).click();
     // Luna also has a row under «Mensualidades», which on a phone now comes first; her sheet opens from the list.
     await page.locator("button.list-row", { hasText: "Luna Ortiz" }).click();
     await page.locator('.ssh-stamp[aria-label^="Mayo"]').click();

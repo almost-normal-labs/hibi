@@ -297,6 +297,7 @@ function MonthlyPaymentCell({ charge, studentName, today, classDate, onMonthly, 
 }
 
 function RosterRow({
+  saved = undefined,
   student,
   entry,
   spotlit = "",
@@ -332,22 +333,54 @@ function RosterRow({
         <LostIconButton recover name={student.fullName} disabled={busy} onClick={() => onRecover(lostRow)} />
       </span>
     );
+  } else if (
+    attendance === "P" &&
+    (saved?.receipts?.length ||
+      (saved?.amountPaid > 0 && (!saved.paymentDate || saved.amountPaid > saved.appliedCharge)))
+  ) {
+    payment = (
+      <span className="st st-ok">
+        {saved.paymentState === "Paid" ? t("Paid") : t("Partial payment")} · {formatMoney(saved.amountPaid)}
+      </span>
+    );
   } else if (attendance === "P") {
     payment = (
-      <PaymentChoice
-        value={entry.paymentState || ""}
-        name={student.fullName}
-        onChange={(paymentState) => {
-          setEntry(student.id, { paymentState, paymentTouched: true });
-          playHibiSound("payment");
-        }}
-      />
+      <div className="payment-options">
+        {saved?.amountPaid > 0 && saved.amountPaid < saved.appliedCharge ? (
+          <span>
+            {t("Partial payment")} · {formatMoney(saved.amountPaid)}
+          </span>
+        ) : null}
+        <PaymentChoice
+          value={entry.paymentState || ""}
+          name={student.fullName}
+          onChange={(paymentState) => {
+            const partial = saved?.amountPaid > 0 && saved.amountPaid < saved.appliedCharge;
+            setEntry(student.id, { paymentState, paymentTouched: !partial || paymentState === "Paid" });
+            playHibiSound("payment");
+          }}
+        />
+        {entry.paymentState === "Paid" && entry.paymentTouched ? (
+          <select
+            className="control"
+            aria-label={t("Payment method") + " · " + student.fullName}
+            value={entry.method || "Cash"}
+            onChange={(e) => setEntry(student.id, { method: e.target.value })}
+          >
+            {["Cash", "Transfer", "Card", "Other"].map((m) => (
+              <option key={m} value={m}>
+                {t(m)}
+              </option>
+            ))}
+          </select>
+        ) : null}
+      </div>
     );
   } else if (attendance === "A") {
     payment = <span className="roster-muted">{t("— absent · not charged")}</span>;
   } else payment = <span className="roster-muted">—</span>;
   let grade;
-  if (assessmentOn && attendance === "P") {
+  if (assessmentOn && attendance !== "A") {
     grade = (
       <>
         <span className="cell-label">{t("Grade")}</span>
@@ -384,7 +417,7 @@ function RosterRow({
       <span role="cell" data-cell="payment" className={empty(payment)}>
         {payment}
       </span>
-      <span role="cell" data-cell="grade" className={assessmentOn && attendance === "P" ? "" : "is-empty"}>
+      <span role="cell" data-cell="grade" className={assessmentOn && attendance !== "A" ? "" : "is-empty"}>
         {grade}
       </span>
     </div>
@@ -400,6 +433,7 @@ export default function Classes({
   clearIntent,
   registerNavigationBlocker,
   openPage = undefined,
+  drafts = undefined,
 }) {
   const { t, locale } = useI18n();
   const compact = useCompactViewport();
@@ -424,13 +458,20 @@ export default function Classes({
   const [historyKey, setHistoryKey] = useState("");
   const clearHistoryKey = useCallback(() => setHistoryKey(""), []);
   const [agendaOpen, setAgendaOpen] = useState(false);
+  const [showWeek, setShowWeek] = useState(false);
   const [newClassOpen, setNewClassOpen] = useState(false);
+  const [target, setTarget] = useState(null);
   const [editingSession, setEditingSession] = useState(null);
   const [entries, setEntries] = useState({});
   const [assessmentOn, setAssessmentOn] = useState(false);
   const [assessment, setAssessment] = useState("");
   const [maximum, setMaximum] = useState(10);
   const [saving, setSaving] = useState(false);
+  const [onlyUnmarked, setOnlyUnmarked] = useState(false);
+  const [parked, setParked] = useState("");
+  const [finished, setFinished] = useState("");
+  const [quick, setQuick] = useState(false);
+  const gradeWrite = useRef(null);
   const [monthlyBusy, setMonthlyBusy] = useState(false);
   const [remoteUpdate, setRemoteUpdate] = useState(null);
   const baselineRef = useRef(null);
@@ -566,20 +607,57 @@ export default function Classes({
     }
     if (intent?.type === "open-calendar") changeTab("calendar", { replace: true });
     if (intent === "new-class") setNewClassOpen(true);
+    if (intent?.type === "plan") {
+      setTarget(intent);
+      setNewClassOpen(true);
+    }
     if (intent) clearIntent?.();
   }, [changeTab, clearIntent, focusSession, intent, light, sessions]);
 
   useEffect(() => {
     const remote = latestRemoteRef.current;
     if (hydratedSessionKeyRef.current !== remote.sessionKey) {
-      applyDraft(remote.snapshot);
+      const stored = drafts?.get(remote.sessionKey);
+      gradeWrite.current = null;
+      applyDraft(stored?.snapshot || remote.snapshot, remote.snapshot);
+      setOnlyUnmarked(false);
+      setQuick(false);
+      setFinished("");
+      setParked("");
+      if (stored) {
+        drafts.delete(remote.sessionKey);
+      }
       hydratedSessionKeyRef.current = remote.sessionKey;
       hydratedSessionRef.current = remote.session;
+      observedRemoteSignatureRef.current = remote.signature;
+      setRemoteUpdate(stored && stored.signature !== remote.signature ? remote : null);
+      return;
+    }
+    if (observedRemoteSignatureRef.current === remote.signature) return;
+    // Saving only scores must not discard attendance or fabricate a remote conflict.
+    const written = gradeWrite.current;
+    if (
+      written?.key === remote.sessionKey &&
+      written.grades.every((g) => remote.snapshot.entries[g.studentId]?.score === String(g.score ?? ""))
+    ) {
+      gradeWrite.current = null;
+      const next = rebaseClassDraft(written.snapshot, written.baseline, remote.snapshot);
+      applyDraft(
+        {
+          ...next,
+          entries: Object.fromEntries(
+            Object.entries(next.entries).map(([id, e]) => [
+              id,
+              { ...e, gradeId: remote.snapshot.entries[id]?.gradeId },
+            ]),
+          ),
+        },
+        remote.snapshot,
+      );
       observedRemoteSignatureRef.current = remote.signature;
       setRemoteUpdate(null);
       return;
     }
-    if (observedRemoteSignatureRef.current === remote.signature) return;
     if (dirty) {
       setRemoteUpdate((current) => (current?.signature === remote.signature ? current : remote));
       return;
@@ -588,7 +666,7 @@ export default function Classes({
     hydratedSessionRef.current = remote.session;
     observedRemoteSignatureRef.current = remote.signature;
     setRemoteUpdate(null);
-  }, [activeSession?.key, applyDraft, dirty, remoteSignature]);
+  }, [activeSession?.key, applyDraft, dirty, remoteSignature, drafts]);
 
   const keepDraft = () => {
     hydratedSessionRef.current = remoteUpdate.session;
@@ -608,9 +686,12 @@ export default function Classes({
     setEntries((current) => ({ ...current, [studentId]: { ...current[studentId], ...patch } }));
 
   const saveSession = async (classStatus = "Completed") => {
+    if (saving) return;
     if (!activeSession || !roster.length || !actions.saveProgress) return;
     if (remoteUpdate) return actions.notify?.("Choose how to handle the newer class data before saving.", "error");
     const trimmedAssessment = assessment.trim();
+    const gradeOnly = classStatus === "Grades";
+    if (gradeOnly && !assessmentOn) return;
     const max = Number(maximum);
     if (assessmentOn && !trimmedAssessment)
       return actions.notify?.("Name the assignment before saving grades.", "error");
@@ -644,11 +725,20 @@ export default function Classes({
       }))
     )
       return;
-    const classRecords = buildClassRecords(state, activeSession, roster, entries, { classStatus, today: currentDate });
+    const classRecords = gradeOnly
+      ? []
+      : buildClassRecords(state, activeSession, roster, entries, { classStatus, today: currentDate });
     const gradeRecords = assessmentOn
       ? roster.flatMap((student) => {
           const entry = entries[student.id] || {};
           if ((entry.score === "" || entry.score == null) && !entry.gradeId) return [];
+          if (
+            gradeOnly &&
+            entry.score === baselineRef.current?.entries?.[student.id]?.score &&
+            assessment === baselineRef.current.assessment &&
+            Number(maximum) === Number(baselineRef.current.maximum)
+          )
+            return [];
           const existing =
             (state.grades || []).find((grade) => grade.id === entry.gradeId) ||
             (state.grades || []).find(
@@ -674,12 +764,22 @@ export default function Classes({
           ];
         })
       : [];
+    if (gradeOnly && !gradeRecords.length) return actions.notify?.("No grades to save.", "error");
+    gradeWrite.current = gradeOnly
+      ? { key: activeSession.key, grades: gradeRecords, snapshot, baseline: baselineRef.current }
+      : null;
     setSaving(true);
     try {
       if (await actions.saveProgress({ classRecords, gradeRecords })) {
-        baselineRef.current = { entries, assessmentOn, assessment, maximum };
+        if (!gradeOnly) {
+          baselineRef.current = { entries, assessmentOn, assessment, maximum };
+          drafts?.delete(activeSession.key);
+          setParked("");
+          setOnlyUnmarked(false);
+          setFinished(activeSession.key);
+        }
         playHibiSound(classStatus === "Completed" ? "success" : "selection");
-      }
+      } else gradeWrite.current = null;
     } finally {
       setSaving(false);
     }
@@ -730,6 +830,7 @@ export default function Classes({
     (session) => {
       if (!session) return;
       setAgendaOpen(false);
+      setShowWeek(false);
       if (session.key === activeSession?.key) return;
       if (!dirty) {
         focusSession(session);
@@ -779,6 +880,7 @@ export default function Classes({
           .filter((payment) => payment.paidAt === currentDate)
           .reduce((sum, payment) => sum + payment.amount, 0),
         lostRows,
+        currentDate,
       )
     : null;
   const billing = groupBillingFor(activeGroup, periodOf(activeSession?.classDate));
@@ -811,6 +913,28 @@ export default function Classes({
   const look = activeSession ? STATUS_LOOK[activeStatus] : null;
   const recorded = Boolean((activeSession?.rows || []).length);
   const marked = summary ? summary.present + summary.absent : 0;
+  const following = sessions.find(
+    (s) =>
+      s.classDate >= currentDate &&
+      s.key !== activeSession?.key &&
+      !s.rows?.length &&
+      s.statusLabel !== "Cancelled" &&
+      s.classDate + s.startTime > activeSession?.classDate + activeSession?.startTime,
+  );
+  const parkDraft = () => {
+    drafts.set(activeSession.key, { snapshot, signature: remoteSignature });
+    baselineRef.current = snapshot;
+    setParked(activeSession.key);
+    actions.notify?.("Draft kept until this tab reloads.");
+    if (compact) setAgendaOpen(true);
+  };
+  const fillAttendance = () => {
+    setEntries((previous) =>
+      Object.fromEntries(Object.entries(previous).map(([id, e]) => [id, e.attendance ? e : { ...e, attendance: "P" }])),
+    );
+    setOnlyUnmarked(false);
+    playHibiSound("selection");
+  };
 
   const rail = (
     <WeekRail
@@ -830,6 +954,10 @@ export default function Classes({
     />
   );
 
+  const toggleAssignment = (value) => {
+    setAssessmentOn(value);
+    if (value) setQuick(false);
+  };
   const taskFields = (
     <>
       <Field label={t("Assignment name")} className="task-name">
@@ -891,7 +1019,22 @@ export default function Classes({
 
       {tab === "next" ? (
         <div className="split" role="tabpanel" data-onboarding-tour="classes">
-          <aside className="split-rail agenda-rail" aria-label={t("Week schedule")}>
+          {activeSession ? (
+            <button
+              type="button"
+              className="tablet-week"
+              aria-expanded={showWeek}
+              aria-controls="agenda-week"
+              onClick={() => setShowWeek(!showWeek)}
+            >
+              {t("Week schedule")} <span aria-hidden="true">{showWeek ? "−" : "+"}</span>
+            </button>
+          ) : null}
+          <aside
+            id="agenda-week"
+            className={"split-rail agenda-rail" + (activeSession && !showWeek ? " folded-week" : "")}
+            aria-label={t("Week schedule")}
+          >
             {rail}
           </aside>
           {activeSession ? (
@@ -953,7 +1096,7 @@ export default function Classes({
                 <Field label={t("Record assignment?")}>
                   <Segmented
                     value={assessmentOn}
-                    onChange={setAssessmentOn}
+                    onChange={toggleAssignment}
                     label={t("Record assignment")}
                     items={[
                       { value: true, label: "Yes" },
@@ -975,14 +1118,66 @@ export default function Classes({
                         : t("This class has no assignment")}
                     </small>
                   </span>
-                  <Switch label={t("Record assignment")} checked={assessmentOn} onChange={setAssessmentOn} />
+                  <Switch label={t("Record assignment")} checked={assessmentOn} onChange={toggleAssignment} />
                 </div>
                 {assessmentOn && compact ? <div className="task-fields-mobile">{taskFields}</div> : null}
               </div>
-              {compact ? (
-                <div className="roster-section-head">
-                  <h2>{t("Students")}</h2>
-                </div>
+              {roster.length ? (
+                <>
+                  <div className="roll-tools">
+                    <strong>
+                      {t("Students")} · {marked}/{roster.length}
+                    </strong>
+                    {summary.unmarked ? (
+                      <button className="link-button" type="button" onClick={fillAttendance}>
+                        {t(marked ? "Rest present" : "All present")}
+                      </button>
+                    ) : null}
+                    {roster.length > 3 ? (
+                      <button type="button" aria-pressed={quick} onClick={() => setQuick(!quick)}>
+                        {t("Attendance only")}
+                      </button>
+                    ) : null}
+                    {(summary.unmarked && marked) || onlyUnmarked ? (
+                      <button type="button" aria-pressed={onlyUnmarked} onClick={() => setOnlyUnmarked(!onlyUnmarked)}>
+                        {t("Unmarked")} · {summary.unmarked}
+                      </button>
+                    ) : null}
+                    {assessmentOn ? (
+                      <Button onClick={() => saveSession("Grades")} disabled={saving || !!remoteUpdate}>
+                        {t("Save grades only")}
+                      </Button>
+                    ) : null}
+                    {drafts && dirty ? (
+                      <button
+                        type="button"
+                        className="link-button"
+                        disabled={saving || !!remoteUpdate}
+                        onClick={parkDraft}
+                      >
+                        {t("Keep draft")}
+                      </button>
+                    ) : null}
+                  </div>
+                  {parked === activeSession.key && !dirty ? (
+                    <p className="muted">{t("Draft kept until this tab reloads.")}</p>
+                  ) : null}
+                  {finished === activeSession.key && !dirty ? (
+                    <div role="status" className="saved-line">
+                      <b>{t("Class saved")}</b>
+                      {following ? (
+                        <button className="link-button" type="button" onClick={() => selectSession(following)}>
+                          {t("Next class")} · {following.title} →
+                        </button>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  {onlyUnmarked && !summary.unmarked ? (
+                    <button type="button" className="link-button" onClick={() => setOnlyUnmarked(false)}>
+                      {t("Show everyone")}
+                    </button>
+                  ) : null}
+                </>
               ) : null}
               {!roster.length ? (
                 <EmptyState
@@ -997,7 +1192,11 @@ export default function Classes({
                   aria-label={t("Class student roster")}
                   tabIndex={0}
                 >
-                  <div className="roster-grid" role="table" aria-label={t("Class student roster")}>
+                  <div
+                    className={quick ? "roster-grid quick-roll" : "roster-grid"}
+                    role="table"
+                    aria-label={t("Class student roster")}
+                  >
                     <div className="roster-head" role="row">
                       <span role="columnheader">{t("Student")}</span>
                       <span role="columnheader">{t("Attendance")}</span>
@@ -1006,24 +1205,27 @@ export default function Classes({
                       </span>
                       <span role="columnheader">{t("Grade")}</span>
                     </div>
-                    {roster.map((student) => (
-                      <RosterRow
-                        key={student.id}
-                        student={student}
-                        entry={entries[student.id] || {}}
-                        spotlit={spotlit("students", student.id)}
-                        setEntry={setEntry}
-                        assessmentOn={assessmentOn}
-                        maximum={maximum}
-                        monthlyCharge={chargeFor(student.id)}
-                        today={currentDate}
-                        classDate={activeSession.classDate}
-                        onMonthly={monthlyHandlers}
-                        busy={monthlyBusy || lostActions.busy}
-                        lostRow={lostRows.get(entries[student.id]?.classId) || null}
-                        onRecover={recoverClass}
-                      />
-                    ))}
+                    {roster
+                      .filter((student) => !onlyUnmarked || !entries[student.id]?.attendance)
+                      .map((student) => (
+                        <RosterRow
+                          key={student.id}
+                          student={student}
+                          entry={entries[student.id] || {}}
+                          saved={activeSession.rows?.find((row) => row.studentId === student.id)}
+                          spotlit={spotlit("students", student.id)}
+                          setEntry={setEntry}
+                          assessmentOn={assessmentOn}
+                          maximum={maximum}
+                          monthlyCharge={chargeFor(student.id)}
+                          today={currentDate}
+                          classDate={activeSession.classDate}
+                          onMonthly={monthlyHandlers}
+                          busy={monthlyBusy || lostActions.busy}
+                          lostRow={lostRows.get(entries[student.id]?.classId) || null}
+                          onRecover={recoverClass}
+                        />
+                      ))}
                   </div>
                 </div>
               )}
@@ -1084,7 +1286,13 @@ export default function Classes({
                   <span className="register-dock-summary" aria-live="polite">
                     <b>
                       {marked
-                        ? t("{present} present · {absent} absent", { present: summary.present, absent: summary.absent })
+                        ? [
+                            summary.present,
+                            t(summary.present === 1 ? "present" : "present (plural)"),
+                            "·",
+                            summary.absent,
+                            t(summary.absent === 1 ? "absent" : "absent (plural)"),
+                          ].join(" ")
                         : t("Nobody marked yet")}
                     </b>
                     <small>
@@ -1152,7 +1360,11 @@ export default function Classes({
       ) : null}
       <NewClassDrawer
         open={newClassOpen}
-        onClose={() => setNewClassOpen(false)}
+        target={target}
+        onClose={() => {
+          setNewClassOpen(false);
+          setTarget(null);
+        }}
         state={state}
         asOfDate={currentDate}
         actions={actions}

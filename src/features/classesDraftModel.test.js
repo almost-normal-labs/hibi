@@ -119,6 +119,30 @@ describe("class records from the roster", () => {
   const classSession = { key: "k", classDate: "2026-10-10", groupId: "g1", durationHours: 2, title: "Math", rows: [] };
   const byStudent = (records) => Object.fromEntries(records.map((record) => [record.studentId, record]));
 
+  it("counts only today's installment in the register while keeping the full paid balance", () => {
+    const paid = {
+      id: "c1",
+      studentId: "s1",
+      appliedCharge: 100,
+      amountPaid: 70,
+      paymentDate: "2026-10-12",
+      receipts: [
+        { id: "a", amount: 30, date: "2026-10-10", method: "Transfer" },
+        { id: "b", amount: 40, date: "2026-10-12", method: "Cash" },
+      ],
+    };
+    const summary = classDraftSummary(
+      rosterState,
+      { ...classSession, rows: [paid] },
+      [roster[0]],
+      { s1: { attendance: "P" } },
+      0,
+      new Map(),
+      "2026-10-12",
+    );
+    expect(summary).toMatchObject({ collected: 40, pending: 30 });
+  });
+
   it("charges only present students; absent and unmarked ones carry no charge or pending payment", () => {
     const entries = { s1: { attendance: "P" }, s2: { attendance: "A" }, s3: {} };
     const records = byStudent(buildClassRecords(rosterState, classSession, roster, entries, { today: "2026-10-10" }));

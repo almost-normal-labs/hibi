@@ -68,7 +68,7 @@ export function studentDebtRows(state, derived, { studentId, asOf, scope = "all"
       ...(row.lostAmount > 0 ? { lostAt: row.lostAt } : {}),
       canLose: !(row.lostAmount > 0) && isOverdueClassDebt(row.classDate, asOf),
       overdue: isOverdueClassDebt(row.classDate, asOf),
-      abono: 0,
+      abono: row.recognizedPaid || 0,
       period: periodOf(row.classDate),
     }));
   return [...fees, ...classes].sort((left, right) => left.date.localeCompare(right.date));

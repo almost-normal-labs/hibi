@@ -168,6 +168,19 @@ export function ClassHistory({
           placeholder={t("Search class, assignment or student")}
         />
       </div>
+      {owner || needle ? (
+        <button
+          type="button"
+          className="link-button history-reset"
+          onClick={() => {
+            setOwner("");
+            setSearch("");
+            setWeeks(WEEKS_PER_PAGE);
+          }}
+        >
+          {t("Clear filters")} ({Number(!!owner) + Number(!!needle)})
+        </button>
+      ) : null}
       <div className="kpi-strip">
         {kpis.map((kpi) => (
           <div className="kpi" key={kpi.label}>

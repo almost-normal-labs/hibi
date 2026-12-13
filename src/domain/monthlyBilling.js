@@ -1,3 +1,4 @@
+import { paidBetween } from "./receipts.js";
 import { attendanceBilling } from "./attendanceBilling.js";
 import { addDays, endOfMonth, isDateOnly } from "./dates.js";
 import { isGroupArchived } from "./groupArchiving.js";
@@ -317,6 +318,7 @@ export function normalizeMonthlyPayments(value) {
       period: String(item?.period || "").trim(),
       amount: roundMoney(toNumber(item?.amount) ?? 0),
       paidAt: isDateOnly(item?.paidAt) ? item.paidAt : "",
+      ...(["Cash", "Transfer", "Card", "Other"].includes(item?.method) ? { method: item.method } : {}),
       ...(typeof item?.recordedAt === "string" && Number.isFinite(Date.parse(item.recordedAt))
         ? { recordedAt: new Date(item.recordedAt).toISOString() }
         : {}),
@@ -977,9 +979,14 @@ function monthlyCharges(state, asOfDate, { through = periodOf(asOfDate), include
   const perClassPaid = new Map();
   for (const row of state.classLog || []) {
     // Like paidPerClassIn: money without a date still counts; a dated payment counts from its day on.
-    if (!(row?.amountPaid > 0) || (isDateOnly(row.paymentDate) && row.paymentDate > asOfDate)) continue;
+    const paid = row.receipts
+      ? paidBetween(row, "", asOfDate)
+      : !isDateOnly(row.paymentDate) || row.paymentDate <= asOfDate
+        ? row.amountPaid
+        : 0;
+    if (!(paid > 0)) continue;
     const key = `${row.studentId}|${row.groupId}|${periodOf(row.classDate)}`;
-    perClassPaid.set(key, roundMoney((perClassPaid.get(key) || 0) + row.amountPaid));
+    perClassPaid.set(key, roundMoney((perClassPaid.get(key) || 0) + paid));
   }
   for (const group of state.groups || []) {
     if (!isMonthlyGroup(group) || (!includeArchived && isGroupArchived(group))) continue;
@@ -1171,7 +1178,10 @@ function withPayments(state, studentId, change) {
  * Records a payment for one month: the whole balance by default, or part of it (an abono). It never
  * goes over what is still owed, and one that leaves a balance is stored as partial.
  */
-export function recordMonthlyPayment(state, { studentId, groupId, period, amount = undefined, paidAt, id = "" }) {
+export function recordMonthlyPayment(
+  state,
+  { studentId, groupId, period, amount = undefined, paidAt, id = "", method = "" },
+) {
   const balance = monthlyBalance(state, { studentId, groupId, period });
   if (!balance || balance.settled || !isDateOnly(paidAt)) return state;
   const wanted =
@@ -1184,6 +1194,7 @@ export function recordMonthlyPayment(state, { studentId, groupId, period, amount
     period,
     amount: value,
     paidAt,
+    ...(method ? { method } : {}),
     recordedAt: new Date().toISOString(),
     ...(value >= balance.balance ? { settledTotal: balance.total } : {}),
   };
@@ -1216,8 +1227,11 @@ export function removeMonthlyPayment(state, { studentId, paymentId }) {
  * Marks one month as paid (its balance, or `amount` as an abono, under `paymentId` when given) or takes
  * back a payment: the one given by `paymentId`, otherwise all of that month's. Returns the next state.
  */
-export function setMonthlyPayment(state, { studentId, groupId, period, amount, paid = true, paidAt, paymentId = "" }) {
-  if (paid) return recordMonthlyPayment(state, { studentId, groupId, period, amount, paidAt, id: paymentId });
+export function setMonthlyPayment(
+  state,
+  { studentId, groupId, period, amount, paid = true, paidAt, paymentId = "", method = "" },
+) {
+  if (paid) return recordMonthlyPayment(state, { studentId, groupId, period, amount, paidAt, method, id: paymentId });
   if (paymentId) return removeMonthlyPayment(state, { studentId, paymentId });
   return withPayments(state, studentId, (payments) =>
     payments.filter((item) => !(item.groupId === groupId && item.period === period)),

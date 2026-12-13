@@ -442,6 +442,10 @@ export default function Tracking({
     if (intent?.type !== "open-tracking") return;
     if (TAB_VALUES.includes(intent.tab)) changeTab(intent.tab, { replace: true });
     if (intent.group) setScope(intent.group);
+    if (intent.studentId) {
+      if (compact) setSheet({ type: "student", id: intent.studentId });
+      else setStudentId(intent.studentId);
+    }
     if (intent.spotlight) {
       // Show every student, so the ones the alert named are in the list to be marked.
       setChip("all");
@@ -450,7 +454,7 @@ export default function Tracking({
       light(intent.spotlight);
     }
     clearIntent?.();
-  }, [changeTab, clearIntent, intent, light]);
+  }, [changeTab, clearIntent, compact, intent, light]);
 
   const groupsById = useMemo(() => new Map((state.groups || []).map((group) => [group.id, group])), [state.groups]);
   const range = useMemo(
@@ -1044,6 +1048,11 @@ export default function Tracking({
           <b>{hero.value}</b>
           {hero.delta ? <span className={hero.deltaTone}>{hero.delta}</span> : null}
           <small>{hero.line}</small>
+          {tab === "payments" && openPage ? (
+            <button type="button" className="link-button" onClick={() => openPage("payments", { group: scope })}>
+              {t("Open collections")} →
+            </button>
+          ) : null}
           {tab === "payments" && (kpis.payments.lost > 0 || stale.total > 0) ? (
             <div className="tracking-hero-links">
               {kpis.payments.lost > 0 ? (
@@ -1364,6 +1373,11 @@ export default function Tracking({
         }
       />
       <div className="tracking-bar" data-onboarding-tour="tracking">
+        {tab === "payments" && openPage ? (
+          <button type="button" className="link-button" onClick={() => openPage("payments", { group: scope })}>
+            {t("Open collections")} →
+          </button>
+        ) : null}
         <Tabs value={tab} onChange={(value) => changeTab(value)} items={TAB_ITEMS} ariaLabel={t("Tracking views")} />
         <Segmented value={mode} onChange={setMode} label={t("Show")} items={MODE_ITEMS} />
       </div>

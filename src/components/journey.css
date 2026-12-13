@@ -1,0 +1,382 @@
+.hibi-shell .sidebar-link[href="/settings"] {
+  margin-top: 20px;
+  position: relative;
+}
+.hibi-shell .sidebar-link[href="/settings"]:before {
+  content: "";
+  position: absolute;
+  top: -12px;
+  left: 12px;
+  right: 12px;
+  border-top: 1px solid var(--line);
+}
+.hibi-topbar .topbar-tools,
+.mobile-settings,
+.day-shortcuts,
+.roll-tools,
+.saved-line,
+.profile-actions,
+.balance-after {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.mobile-settings {
+  color: var(--sumi-muted);
+  width: 44px;
+  height: 44px;
+  justify-content: center;
+  border-radius: 50%;
+}
+.mobile-settings[aria-current],
+.mobile-settings:hover {
+  color: var(--bermellon-ink);
+  background: var(--bermellon-soft);
+}
+.home-page .home-hello {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 5px 12px;
+}
+.home-hello .overline {
+  grid-column: 1/-1;
+}
+.home-page .day-shortcuts,
+.profile-actions,
+.roll-tools {
+  flex-wrap: wrap;
+}
+.day-shortcuts .button:last-child,
+.roll-tools button[aria-pressed="true"] {
+  background: var(--bermellon-soft);
+  color: var(--bermellon-ink);
+  border-color: transparent;
+}
+.day-shortcuts .button:hover,
+.profile-actions .button:hover {
+  background: var(--kraft);
+  color: var(--sumi);
+}
+.profile-actions {
+  margin-block: 12px 18px;
+}
+.profile-actions .button {
+  padding-inline: 12px;
+  font-size: 14px;
+}
+.group-context {
+  min-width: 0;
+}
+.roll-tools,
+.saved-line {
+  justify-content: flex-start;
+  gap: 6px 12px;
+  padding: 12px 0;
+  font-size: 14px;
+}
+.roll-tools strong {
+  margin-right: auto;
+}
+.roll-tools button {
+  min-height: 42px;
+  font: 650 13px/1.25 var(--font-sans);
+  padding: 7px 10px;
+  border-radius: 9px;
+}
+.roll-tools button[aria-pressed="false"] {
+  border: 1px solid var(--line);
+  background: var(--papel);
+  color: var(--sumi-muted);
+}
+.roll-tools button[aria-pressed="true"] {
+  border: 1px solid currentColor;
+}
+.saved-line {
+  background: var(--jade-soft);
+  color: var(--jade-strong);
+  padding: 12px;
+  border-radius: 12px;
+  justify-content: space-between;
+}
+.payment-options {
+  display: grid;
+  gap: 5px;
+  max-width: 100%;
+  padding-block: 4px;
+}
+.receipt-options {
+  display: grid;
+  grid-template-columns: minmax(0, 1.32fr) minmax(0, 1fr);
+  gap: 10px;
+}
+.receipt-options > * {
+  min-width: 0;
+}
+.receipt-options .control,
+.payment-options .control {
+  font: 500 14px/1.3 var(--font-sans);
+  width: 100%;
+  min-width: 0;
+  padding: 7px;
+  border: 1px solid var(--line-control);
+  color: var(--sumi);
+  background: var(--papel);
+  border-radius: 10px;
+  min-height: 42px;
+}
+.balance-after {
+  font-size: 14px;
+  justify-content: space-between;
+  color: var(--jade-strong);
+}
+.collect-sheet .collect-foot {
+  gap: 7px;
+}
+.classes-page .quick-roll .roster-head,
+.classes-page .quick-roll .roster-row {
+  grid-template-columns: 1fr auto;
+  grid-template-areas: "who pa";
+}
+.classes-page .quick-roll .roster-row [data-cell="payment"],
+.classes-page .quick-roll .roster-row [data-cell="grade"],
+.classes-page .quick-roll .roster-head > *:nth-child(n + 3) {
+  display: none;
+}
+.classes-page .quick-roll {
+  min-width: 0;
+}
+@media (max-width: 1250px) and (min-width: 781px) {
+  .hibi-shell .hibi-sidebar {
+    width: 174px;
+    padding-inline: 10px;
+  }
+  .hibi-shell .hibi-main {
+    padding-inline: 22px;
+  }
+  .hibi-shell .sidebar-link {
+    gap: 7px;
+    padding: 0 8px;
+    font-size: 14px;
+  }
+  .home-page .home-hello {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .day-shortcuts {
+    margin-top: 10px;
+  }
+  .classes-page .split {
+    grid-template-columns: minmax(185px, 26%) minmax(0, 1fr);
+  }
+  .classes-page .roster-grid:not(.quick-roll) {
+    min-width: 0;
+  }
+  .classes-page .roster-grid:not(.quick-roll) .roster-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px;
+    grid-template-areas: "who pa" "pay pay" "grade grade";
+    padding: 10px 0;
+  }
+  .classes-page .roster-grid .roster-head {
+    display: none;
+  }
+  .classes-page .roster-grid:not(.quick-roll) [data-cell="payment"] {
+    grid-area: pay;
+  }
+  .classes-page .roster-grid:not(.quick-roll) [data-cell="grade"] {
+    grid-area: grade;
+  }
+  .classes-page .roster-grid .is-empty {
+    display: none;
+  }
+}
+@media (max-width: 780px) {
+  .hibi-shell .mobile-link {
+    font-size: clamp(10px, 3.05vw, 12px);
+  }
+  .hibi-shell .mobile-link.active {
+    background: var(--bermellon-soft);
+    color: var(--bermellon-ink);
+  }
+  .home-page .hi .day-shortcuts {
+    margin: 12px 0 0;
+    gap: 8px;
+  }
+  .day-shortcuts .button,
+  .profile-actions .button {
+    flex: 1 1 auto;
+    font-size: 13px;
+    padding-inline: 9px;
+    min-height: 44px;
+  }
+  .roll-tools {
+    gap: 4px 8px;
+    padding: 6px 0;
+  }
+  .roll-tools button {
+    font-size: 12px;
+    padding-inline: 6px;
+  }
+  .classes-page .roster-grid .roster-row {
+    padding: 7px 0;
+    row-gap: 0;
+  }
+  .classes-page .roster-grid .roster-row [data-cell="payment"]:not(.is-empty) {
+    padding-top: 6px;
+  }
+  .classes-page
+    .roster-grid
+    .roster-row:not(:has([data-cell="payment"]:not(.is-empty))):not(:has([data-cell="grade"]:not(.is-empty))) {
+    grid-template-areas: "who pa";
+    grid-template-rows: auto;
+  }
+  .classes-page .quick-roll .roster-row {
+    min-height: 56px;
+  }
+  .classes-page .payment-options {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .collect-sheet .collect-foot .field {
+    margin: 0;
+  }
+}
+@media (max-width: 365px) {
+  .day-shortcuts .button svg {
+    display: none;
+  }
+  .roll-tools strong {
+    width: 100%;
+  }
+  .receipt-options .control {
+    font-size: 12px;
+  }
+}
+
+.money-page .cash-head h1 {
+  font-family: var(--font-display);
+  font-weight: 400;
+}
+@media (max-width: 365px) {
+  .tracking-page.is-compact .tracking-head {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .tracking-page.is-compact .tracking-head h1 {
+    font-size: 24px;
+  }
+  .money-page .cash-tabs button {
+    font-size: 10.7px;
+  }
+  .hibi-topbar .topbar-tools {
+    gap: 2px;
+  }
+}
+.tablet-week {
+  display: none;
+}
+@media (min-width: 781px) and (max-width: 1100px) {
+  .classes-page .split .folded-week {
+    display: none;
+  }
+  .classes-page .tablet-week {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid var(--line);
+    background: var(--papel);
+    border-radius: 12px;
+    color: var(--sumi);
+    font: 600 15px var(--font-sans);
+  }
+  .classes-page .tablet-week span {
+    font-size: 22px;
+  }
+  .classes-page .split:has(.register) {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .classes-page .split .agenda-rail {
+    width: 100%;
+    max-width: none;
+    border: 0;
+    min-width: 0;
+    padding: 0;
+    position: static;
+  }
+  .classes-page .agenda-rail .agenda {
+    display: flex;
+    overflow-x: auto;
+    gap: 18px;
+
+    border-bottom: 1px solid var(--line);
+    padding: 0 10px 10px;
+  }
+  .classes-page .agenda-day {
+    min-width: 230px;
+    flex: 1;
+  }
+  .classes-page .split-main.register {
+    width: 100%;
+    min-width: 0;
+  }
+  .classes-page .sheet-bar.register-bar {
+    left: 174px;
+  }
+  .classes-page .roster-grid:not(.quick-roll) .roster-row {
+    grid-template-columns: 1fr auto auto;
+    grid-template-areas: "who pa pay" "grade grade grade";
+    padding-block: 7px;
+    row-gap: 1px;
+  }
+  .classes-page .roster-grid .roster-row > [data-cell="payment"].is-empty {
+    display: none;
+  }
+}
+
+.bottom-sheet.collect-sheet .drawer-footer {
+  padding-inline: 0;
+}
+.receipt-options .date-control .select-trigger-hibi {
+  gap: 5px;
+  padding-inline: 8px;
+  font-size: 14px;
+}
+@media (max-width: 365px) {
+  .receipt-options .date-control .select-trigger-hibi > svg:first-child {
+    display: none;
+  }
+  .receipt-options .date-control .select-trigger-hibi {
+    font-size: 13px;
+  }
+  .receipt-options .control {
+    padding-inline: 3px;
+  }
+}
+
+.member-counts {
+  width: 100%;
+  font: 600 14px var(--font-sans);
+  color: var(--sumi-muted);
+}
+.class-history .history-reset {
+  min-height: 44px;
+  margin-bottom: 8px;
+}
+@media (max-width: 780px) {
+  .profile-actions:has(> :nth-child(3):last-child):not(:has(.member-counts)) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+  }
+  .profile-actions:has(> :nth-child(3):last-child):not(:has(.member-counts)) .button:first-child {
+    grid-column: 1/-1;
+  }
+}

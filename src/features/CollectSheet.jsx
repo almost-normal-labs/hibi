@@ -1,3 +1,4 @@
+import { todayDateOnly } from "../domain/dates.js";
 import { useState } from "react";
 import { useI18n } from "../i18n/index.jsx";
 import { BottomSheet, Button, Field, Input } from "../components/ui";
@@ -73,25 +74,16 @@ function studentLine(debts, t, locale) {
 
 /** What the amount will do, said before it is saved: an abono, or a class left for later. */
 function planNote(plan, debts, t, locale) {
-  if (plan.blocked) {
-    const date = shortDay(plan.blocked.date, locale);
-    return plan.applied > 0
-      ? t("Classes are paid in full: the one of {date} stays pending and {amount} is recorded.", {
-          date,
-          amount: formatMoney(plan.applied, locale),
-        })
-      : t("Classes are paid in full: the one of {date} costs {amount}.", {
-          date,
-          amount: formatMoney(plan.blocked.amount, locale),
-        });
-  }
   if (plan.partial) {
     const full = plan.items.length - 1;
     const values = {
       count: full,
       amount: formatMoney(plan.partial.amount, locale),
       // Mid-sentence a month reads in lower case: «abona $500 a mayo».
-      name: monthLong(`${plan.partial.debt.period}-01`, locale),
+      name:
+        plan.partial.debt.kind === "class"
+          ? shortDay(plan.partial.debt.date, locale)
+          : monthLong(`${plan.partial.debt.period}-01`, locale),
     };
     if (!full) return t("Saved as a partial payment of {amount} toward {name}.", values);
     return t(
@@ -116,11 +108,15 @@ export function CollectSheet({ open, onClose, studentId, studentName, rows, lost
   const [more, setMore] = useState(false);
   const [mode, setMode] = useState("pay");
   const [wasOpen, setWasOpen] = useState(open);
+  const [method, setMethod] = useState("Cash");
+  const [date, setDate] = useState(todayDateOnly);
   // Each opening starts over: everything checked, the whole amount.
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
       setOff(new Set());
+      setDate(todayDateOnly());
+      setMethod("Cash");
       setTyped(null);
       setMore(false);
       setMode("pay");
@@ -134,6 +130,8 @@ export function CollectSheet({ open, onClose, studentId, studentName, rows, lost
   const text = typed ?? String(total);
   const plan = allocatePayment(checked, text === "" ? 0 : Number(text));
   const working = busy || lostActions.busy;
+  const invalid =
+    !date || date > todayDateOnly() || !plan.applied || Number(text) > total || !/^\d+(?:[.]\d{1,2})?$/.test(text);
   const severalGroups = new Set(debts.map((debt) => debt.groupId)).size > 1;
   const onlyMonths = debts.every((debt) => debt.kind === "monthly");
   const shown = more || debts.length <= SHOWN + 1 ? debts : debts.slice(0, SHOWN);
@@ -148,8 +146,8 @@ export function CollectSheet({ open, onClose, studentId, studentName, rows, lost
     setTyped(null);
   };
   const collect = async () => {
-    if (!plan.applied || working) return;
-    if (await lostActions.collect(studentId, studentName, plan)) onClose();
+    if (invalid || working) return;
+    if (await lostActions.collect(studentId, studentName, plan, { method, date })) onClose();
   };
   const losing = mode === "lose";
   return (
@@ -164,25 +162,54 @@ export function CollectSheet({ open, onClose, studentId, studentName, rows, lost
       footer={
         losing ? null : (
           <div className="collect-foot">
-            <Field label={t("Amount")} hint={planNote(plan, checked, t, locale)} className="collect-amount">
+            <div className="receipt-options">
+              <Field label={t("Payment date")}>
+                <Input
+                  type="date"
+                  value={date}
+                  max={todayDateOnly()}
+                  disabled={working}
+                  onChange={(e) => setDate(e.target.value)}
+                />
+              </Field>
+              <Field label={t("Payment method")}>
+                <select
+                  className="control"
+                  value={method}
+                  disabled={working}
+                  onChange={(e) => setMethod(e.target.value)}
+                >
+                  {["Cash", "Transfer", "Card", "Other"].map((m) => (
+                    <option key={m} value={m}>
+                      {t(m)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <Field
+              label={t("Amount")}
+              hint={invalid ? t("Check the date and amount.") : planNote(plan, checked, t, locale)}
+              className="collect-amount"
+            >
               <span className="collect-input">
                 <span aria-hidden="true">$</span>
                 <Input
                   inputMode="decimal"
                   value={text}
                   disabled={working || !checked.length}
-                  onChange={(event) => setTyped(event.target.value.replace(/[^\d.]/g, ""))}
+                  onChange={(event) => setTyped(event.target.value.replace(",", "."))}
                   onFocus={(event) => event.target.select()}
-                  onBlur={() => {
-                    if (typed !== null && !(Number(typed) > 0 && Number(typed) <= total)) setTyped(null);
-                  }}
                   onKeyDown={(event) => {
                     if (event.key === "Enter") collect();
                   }}
                 />
               </span>
             </Field>
-            <Button variant="primary" className="collect-go" disabled={working || !plan.applied} onClick={collect}>
+            <div className="balance-after" role="status">
+              {t("Remaining after payment")} <b>{formatMoney(owed - plan.applied, locale)}</b>
+            </div>
+            <Button variant="primary" className="collect-go" disabled={working || invalid} onClick={collect}>
               {t("Collect {amount}", { amount: formatMoney(plan.applied, locale) })}
             </Button>
             {losable.length ? (
@@ -277,6 +304,7 @@ export function CollectButton({
   busy = false,
   variant = "primary",
   className = "",
+  detail = "",
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -286,7 +314,7 @@ export function CollectButton({
       <Button
         variant={variant}
         className={`collect-open ${className}`.trim()}
-        aria-label={`${t("Collect")}: ${studentName}`}
+        aria-label={`${t("Collect")}: ${studentName}${detail ? " · " + detail : ""}`}
         disabled={busy || lostActions.busy}
         onClick={() => setOpen(true)}
       >

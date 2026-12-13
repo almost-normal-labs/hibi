@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { calculateOutstanding } from "../domain/calculations.js";
+import { paymentsBetween } from "../features/homeDashboardModel.js";
 import { canonicalStudent, useClassManager } from "./useClassManager.js";
 import { createGroup, createStarterState, createStudent } from "../domain/index.js";
 import { deriveMonthlyCharges } from "../domain/monthlyBilling.js";
@@ -259,5 +261,65 @@ describe("saving a student around payments and marks", () => {
       await manager().actions.upsertStudent(draft);
     });
     expect(student("luna")).not.toHaveProperty("lostPayments");
+  });
+});
+
+describe("Jornada · dated receipts", () => {
+  it("migrates a known legacy date, computes a historical balance and undoes only the last receipt", async () => {
+    const state = workspace();
+    Object.assign(state.classLog[0], { amountPaid: 30, paymentDate: "2026-08-12", paymentMethod: "Transfer" });
+    const { manager, undo } = setup(state);
+    await act(async () => {
+      expect(
+        await manager().actions.collectDebts([{ ...CLASS, amount: 220, date: "2026-10-09", method: "Card" }], "Paid"),
+      ).toBe(true);
+    });
+    const saved = manager().state;
+    expect(saved.classLog[0].receipts.map((p) => [p.date, p.amount, p.method])).toEqual([
+      ["2026-08-12", 30, "Transfer"],
+      ["2026-10-09", 220, "Card"],
+    ]);
+    expect(calculateOutstanding(saved, saved.classLog[0], "2026-08-13")).toBe(220);
+    expect(calculateOutstanding(saved, saved.classLog[0], AS_OF)).toBe(0);
+    expect(paymentsBetween(saved, saved.classLog, "2026-10-01", AS_OF).map((p) => p.amount)).toEqual([220]);
+    await undo();
+    expect(manager().state.classLog[0]).toMatchObject({
+      amountPaid: 30,
+      paymentDate: "2026-08-12",
+      paymentMethod: "Transfer",
+    });
+  });
+  it("does not accept a second payment against an outdated balance", async () => {
+    const { manager } = setup();
+    await act(async () => {
+      const save = () => manager().actions.collectDebts([{ ...CLASS, amount: 225, method: "Transfer" }], "Payment");
+      expect(await Promise.all([save(), save()])).toEqual([true, false]);
+    });
+    expect(manager().state.classLog[0].amountPaid).toBe(225);
+  });
+  it("persists the date and method of a monthly installment", async () => {
+    const { manager, student } = setup();
+    await act(async () => {
+      expect(
+        await manager().actions.collectDebts(
+          [{ ...FEE, date: "2026-10-09", amount: 225, method: "Transfer" }],
+          "Payment",
+        ),
+      ).toBe(true);
+    });
+    expect(student("luna").monthlyPayments[0]).toMatchObject({ paidAt: "2026-10-09", method: "Transfer", amount: 225 });
+  });
+  it("saves grades independently of the roster", async () => {
+    const { manager } = setup();
+    const before = manager().state.classLog;
+    await act(async () => {
+      expect(
+        await manager().actions.saveProgress({
+          gradeRecords: [{ studentId: "luna", date: AS_OF, assessment: "Quiz", score: 8, maxScore: 10 }],
+        }),
+      ).toBe(true);
+    });
+    expect(manager().state.classLog).toEqual(before);
+    expect(manager().state.grades).toHaveLength(1);
   });
 });
