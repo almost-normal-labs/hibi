@@ -1,3 +1,4 @@
+import { withRenewal } from "../domain/renewals.js";
 import { roundMoney } from "../domain/money.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -141,7 +142,11 @@ export function placeSavedGroup(groups, item, draft, today) {
   if (!existing) return [...groups, startGroupBilling(startGroupSchedule(item, today), today)];
   const saved =
     draft?.scheduleResumeDate === undefined ? { ...item, scheduleResumeDate: existing.scheduleResumeDate || "" } : item;
-  return groups.map((group) => (group.id === item.id ? preserveGroupSchedule(existing, saved, today) : group));
+  return groups.map((group) =>
+    group.id === item.id
+      ? preserveGroupSchedule(existing, existing.renewals ? { ...saved, renewals: existing.renewals } : saved, today)
+      : group,
+  );
 }
 
 // Payments and lost marks change on their own, from other screens: a draft only holds an old copy.
@@ -1110,7 +1115,7 @@ export function useClassManager({ persistence } = {}) {
   );
 
   const saveProgress = useCallback(
-    ({ classRecords = [], gradeRecords = [] } = {}) => {
+    ({ classRecords = [], gradeRecords = [], renewal = null } = {}) => {
       const current = stateRef.current;
       const classItems = classRecords.map((draft) =>
         applyGeneratedId(createClassLogRow, canonicalClassLog(draft, current)),
@@ -1140,7 +1145,7 @@ export function useClassManager({ persistence } = {}) {
       return commit(
         // A class another tab or device saved meanwhile is edited, never added a second time (domain/recordTwins.js).
         (latest) => ({
-          ...latest,
+          ...withRenewal(latest, renewal),
           classLog: upsertManyById(latest.classLog, adoptStoredTwins("classLog", latest.classLog, classItems)),
           grades: upsertManyById(latest.grades, adoptStoredTwins("grades", latest.grades, gradeItems)),
         }),
@@ -1346,8 +1351,12 @@ export function useClassManager({ persistence } = {}) {
     [commit, notify, operationalDate],
   );
 
+  const saveRenewal = useCallback(
+    (change) => commit((current) => withRenewal(current, change), "Payment schedule updated"),
+    [commit],
+  );
   const upsertClassSchedule = useCallback(
-    (draft) => {
+    (draft, renewal = null) => {
       const item = applyGeneratedId(createClassSchedule, canonicalClassSchedule(draft));
       const validation = validateClassSchedule(item, stateRef.current);
       if (!validation.valid) {
@@ -1356,7 +1365,7 @@ export function useClassManager({ persistence } = {}) {
       }
       return commit(
         (current) => ({
-          ...current,
+          ...withRenewal(current, renewal, item.id),
           classSchedules: current.classSchedules.some((entry) => entry.id === item.id)
             ? current.classSchedules.map((entry) => (entry.id === item.id ? item : entry))
             : [...current.classSchedules, item],
@@ -1686,6 +1695,7 @@ export function useClassManager({ persistence } = {}) {
       addClassLog: upsertClassLog,
       deleteClassLog,
       saveProgress,
+      saveRenewal,
       upsertClassSchedule,
       setMonthlyPaid,
       payFee,
@@ -1749,6 +1759,7 @@ export function useClassManager({ persistence } = {}) {
       updatePreferences,
       updateSettings,
       upsertClassLog,
+      saveRenewal,
       upsertClassSchedule,
       setMonthlyPaid,
       payFee,

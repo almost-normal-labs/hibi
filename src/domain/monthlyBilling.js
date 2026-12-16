@@ -1,3 +1,4 @@
+import { adjustedDue, discount } from "./renewals.js";
 import { attendanceBilling } from "./attendanceBilling.js";
 import { addDays, endOfMonth, isDateOnly } from "./dates.js";
 import { isGroupArchived } from "./groupArchiving.js";
@@ -466,7 +467,8 @@ export function studentMonthlyDueDate(state, student, group, period, groupDueDat
       ? dueDateIn(state, group, period, override.due)
       : (groupDueDate ?? monthlyDueDate(state, group, period));
   const joinedOn = override?.joinedOn || "";
-  return joinedOn > dueDate ? joinedOn : dueDate;
+  const adjusted = adjustedDue(group, student.id, period, dueDate, (p) => groupClassDates(state, group, p));
+  return joinedOn > adjusted ? joinedOn : adjusted;
 }
 
 // True when the weekly schedule still has a class from `asOf` to the end of its month.
@@ -628,7 +630,7 @@ export function studentMonthlyPlan(state, student, group, period, paidPerClass =
   const base =
     joinedPeriod && period === joinedPeriod && finite(override.firstMonthAmount) ? override.firstMonthAmount : fee;
   const credit = paidPerClass ?? paidPerClassIn(state, student, group, period);
-  const amount = Math.max(0, roundMoney(base - credit));
+  const amount = Math.max(0, roundMoney(base - credit - discount(group, student.id, period)));
   return { fee, amount, adjusted: Boolean(override && override.mode !== "group"), prorated: amount !== fee };
 }
 

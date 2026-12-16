@@ -211,6 +211,13 @@ function remapRecord(collection, source, maps) {
   }
   if (record.sourceScheduleSlotId) record.sourceScheduleSlotId = remapSlot(record.sourceScheduleSlotId);
   if (record.scheduleSlotId) record.scheduleSlotId = remapSlot(record.scheduleSlotId);
+  if (collection === "groups" && record.renewals)
+    record.renewals = record.renewals.map((event) => ({
+      ...event,
+      session: remapClassSessionKey(event.session, groupIds, studentIds),
+      ...(event.scheduleId ? { scheduleId: classScheduleIds.get(event.scheduleId) || event.scheduleId } : {}),
+      items: Object.fromEntries(Object.entries(event.items).map(([id, value]) => [studentIds.get(id) || id, value])),
+    }));
   if (collection === "groups" && Array.isArray(record.weeklySchedule)) {
     record.weeklySchedule = record.weeklySchedule.map((slot) => ({
       ...slot,

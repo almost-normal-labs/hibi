@@ -7,7 +7,8 @@ export const SCHEMA_VERSION = 1;
 // BUMP IT whenever a persisted field is added to any record or to the settings, or a field changes meaning.
 // 2: a student's price per group (`billingByGroup[groupId].hourlyRate`) and for individual classes
 //    (`individualHourlyRate`) replace `customHourlyRate`; a deleted group keeps its history (`deletedAt`).
-export const DATA_VERSION = 2;
+// 3: group.renewals keeps individual due dates, discounts and links to makeup classes.
+export const DATA_VERSION = 3;
 export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 
 export const STORAGE_KEY = "minimal-class-manager:v1";
