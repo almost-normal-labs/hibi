@@ -1,8 +1,7 @@
 import { sumMoney } from "../domain/money.js";
 import { isBillableAttendance } from "../domain/attendanceBilling.js";
 import { addDays, addMonths, endOfMonth, startOfMonth, startOfWeek } from "../domain/dates";
-import { isGroupDeleted } from "../domain/groupArchiving";
-import { deriveMonthlyCharges, groupBillingFor, isMonthlyGroup, periodOf } from "../domain/monthlyBilling";
+import { deriveMonthlyCharges, periodOf } from "../domain/monthlyBilling";
 import { buildClassWorkspaceSessionsForRange } from "./classesWorkspaceModel";
 import {
   assignmentsIn,
@@ -342,51 +341,18 @@ export function trackingKpis(state, derived, range, scope, students) {
   };
 }
 
-/** «Mensualidades · mes» per monthly group of the scope: who paid, who owes and the progress. */
-export function monthlyBlocks(state, asOf, scope = "all") {
+/**
+ * The monthly fees «Por cobrar» reads, by student: the ones of the report's month and any other paid
+ * today, which can still be taken back. Oldest first.
+ */
+export function collectCharges(state, asOf, scope = "all") {
   const period = periodOf(asOf);
-  const charges = deriveMonthlyCharges(state, asOf).filter((charge) => charge.period === period);
-  return (state.groups || [])
-    .filter(
-      (group) => !isGroupDeleted(group) && isMonthlyGroup(group, period) && (scope === "all" || scope === group.id),
-    )
-    .map((group) => {
-      const rows = charges
-        .filter((charge) => charge.groupId === group.id)
-        .map((charge) => ({
-          charge,
-          student: (state.students || []).find((student) => student.id === charge.studentId),
-        }))
-        .filter((item) => item.student)
-        .sort((left, right) => (left.charge.status === "paid" ? 0 : 1) - (right.charge.status === "paid" ? 0 : 1));
-      // A fee given up is no longer expected, so the bar can still fill.
-      const counted = rows.filter((item) => !["waived", "lost"].includes(item.charge.status));
-      const paid = counted.filter((item) => item.charge.status === "paid");
-      // What was paid of a fee given up stays collected: the month still shows that money.
-      const collected = rows.filter((item) => item.charge.status === "lost");
-      // Abonos count toward the progress; a month settled for less than its fee expects what was paid.
-      const perClass = (state.students || []).filter(
-        (student) =>
-          student.status !== "Inactive" &&
-          studentGroupIdsOf(student).includes(group.id) &&
-          !rows.some((item) => item.student.id === student.id),
-      );
-      return {
-        group,
-        billing: groupBillingFor(group, period),
-        period,
-        dueDate: rows[0]?.charge.groupDueDate || "",
-        rows,
-        paidCount: paid.length,
-        total: counted.length,
-        paidAmount: sumMoney([...counted, ...collected], (item) => item.charge.paid),
-        expectedAmount:
-          sumMoney(counted, (item) => item.charge.paid + item.charge.balance) +
-          sumMoney(collected, (item) => item.charge.paid),
-        perClass,
-      };
-    })
-    .filter((block) => block.rows.length);
+  const byStudent = new Map();
+  deriveMonthlyCharges(state, asOf)
+    .filter((charge) => matchesGroup(scope, charge.groupId) && (charge.period === period || charge.lastPaidAt === asOf))
+    .sort((left, right) => left.period.localeCompare(right.period))
+    .forEach((charge) => byStudent.set(charge.studentId, [...(byStudent.get(charge.studentId) || []), charge]));
+  return byStudent;
 }
 
 /** Breakdown: one row per student and class in the range, newest first. */

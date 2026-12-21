@@ -47,7 +47,6 @@ export const HOME_TRANSLATIONS = Object.freeze({
   "Owes {amount}": "Debe {amount}",
   "owes {amount}": "debe {amount}",
   "Monthly fee": "Mensualidad",
-  "Own fee": "Cuota propia",
   "Did not pay today": "No pagó hoy",
   "missed {missed} of their last {total} classes.": "faltó a {missed} de sus últimas {total} clases.",
   "owes {amount} from the class on {date}.": "debe {amount} de la clase del {date}.",

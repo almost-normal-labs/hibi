@@ -45,7 +45,7 @@ function OptionArtwork({ option, variant }) {
   if (option.avatarId || variant === "student") {
     return <StudentAvatar avatarId={option.avatarId || "cat"} name={option.label} size="tiny" decorative />;
   }
-  if (variant === "group")
+  if (variant === "group" || option.mark)
     return (
       <span className="select-mark" aria-hidden="true">
         {option.mark || <UsersRound size={17} />}

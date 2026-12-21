@@ -1,0 +1,168 @@
+/* «Por cobrar»: one row per student who owes; «Al día» folds the rest. */
+.owe-list {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: var(--papel);
+}
+
+.tlist .owe-head,
+.owe-list .owe-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--line);
+}
+
+.owe-head h2 {
+  margin: 0;
+}
+
+.owe-head b {
+  font: 800 18px/22px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.owe-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  padding: 0 16px 0 0;
+  border-top: 1px solid var(--line-soft);
+  background: var(--papel);
+}
+
+.owe-head + .owe-row {
+  border-top: 0;
+}
+
+.owe-row.on {
+  background: var(--washi);
+  box-shadow: inset 3px 0 0 var(--sumi);
+}
+
+.owe-who {
+  flex: 1;
+  min-width: 0;
+  min-height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0 8px 16px;
+  border: 0;
+  background: none;
+  color: var(--sumi);
+  text-align: left;
+  cursor: pointer;
+}
+
+.owe-who:hover strong {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.owe-who .student-animal-avatar {
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: var(--radius-md);
+}
+
+.owe-who .nm {
+  min-width: 0;
+}
+
+.owe-who strong {
+  display: block;
+  font: 700 14px/18px var(--font-sans);
+}
+
+.owe-who small {
+  display: block;
+  font: 500 12px/16px var(--font-sans);
+  color: var(--sumi-muted);
+}
+
+.owe-amount {
+  font: 800 15px/18px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.owe-amount.text-bad {
+  color: var(--bermellon-ink);
+}
+
+.owe-amount.text-pend {
+  color: var(--ocre-ink);
+}
+
+s.owe-amount {
+  color: var(--sumi-muted);
+  text-decoration-thickness: 2px;
+}
+
+.owe-row .mbtn {
+  height: 34px;
+  padding: 0 12px;
+}
+
+/* What was paid today, with its way back, under the name. */
+.owe-undo {
+  flex-basis: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 12px;
+  margin-top: -4px;
+  padding: 0 0 8px 62px;
+  font: 500 12px/16px var(--font-sans);
+  color: var(--sumi-muted);
+}
+
+.owe-more {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px;
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+  background: var(--papel);
+  color: var(--sumi);
+  font: 700 14px/20px var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.owe-more:hover {
+  background: var(--washi);
+}
+
+.owe-more svg {
+  width: 18px;
+  height: 18px;
+  color: var(--sumi-muted);
+}
+
+.owe-fold {
+  border-top-color: var(--line);
+}
+
+@media (max-width: 780px), (pointer: coarse) {
+  .owe-row .mbtn {
+    min-width: 76px;
+    height: 44px;
+    font-size: 14px;
+  }
+
+  .owe-undo button,
+  .owe-undo select {
+    min-height: 44px;
+  }
+}

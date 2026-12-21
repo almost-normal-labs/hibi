@@ -133,11 +133,11 @@ describe("Home money", () => {
     const user = userEvent.setup();
     renderHome();
     const card = () => screen.getByRole("article", { name: /^Collections:/ });
-    // Week of 19 Oct (Mon–Wed so far) against Mon 12 – Wed 14 Oct.
-    expect(within(card()).getByText("↓ 100% vs. 12–14 Oct")).toBeInTheDocument();
-    await user.click(screen.getByRole("button", { name: "Monthly" }));
     // 1–21 Oct ($200) against 1–21 Sep ($100); the $500 paid on 28 Sep is not part of the comparison.
     expect(within(card()).getByText("↑ 100% vs. 1–21 Sep")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Weekly" }));
+    // Week of 19 Oct (Mon–Wed so far) against Mon 12 – Wed 14 Oct.
+    expect(within(card()).getByText("↓ 100% vs. 12–14 Oct")).toBeInTheDocument();
   });
 
   it("names the month of the overdue money on a phone and lists inactive students apart", async () => {
@@ -172,8 +172,9 @@ describe("Tracking money", () => {
     await user.click(screen.getByRole("tab", { name: "Payments" }));
     expect(document.querySelector(".tkpi")).toBeNull();
     expect(screen.getByRole("combobox", { name: "Chart view" })).toHaveTextContent("Pace");
-    const list = screen.getByRole("complementary", { name: "Students · what is owed first" });
-    expect(within(list).getAllByRole("button")[0]).toHaveTextContent("$600");
+    const list = screen.getByRole("complementary", { name: "To collect" });
+    expect(list.querySelector(".owe-head")).toHaveTextContent("$600");
+    expect(list.querySelector(".owe-row")).toHaveTextContent("$600");
   });
 
   it("says it in Spanish on a phone", async () => {
@@ -185,7 +186,9 @@ describe("Tracking money", () => {
     const hero = document.querySelector(".tracking-hero");
     expect(hero).toHaveTextContent("↑ 100% vs. 1–21 sep");
     expect(hero).toHaveTextContent(
-      "Por cobrar $600 · $400 vencidos ($200 de octubre · $200 de meses anteriores) · Aparte, $200 que deben alumnos inactivos.",
+      "$400 vencidos ($200 de octubre · $200 de meses anteriores) · Aparte, $200 que deben alumnos inactivos.",
     );
+    // The total sits once, over the list of who owes it.
+    expect(document.querySelector(".owe-head")).toHaveTextContent("Por cobrar$600");
   });
 });

@@ -19,7 +19,7 @@ import { preserveGroupSchedule } from "./groupScheduleHistory.js";
 import { monthlyStamps } from "../features/trackingStudentSheetModel.js";
 import { debtSummary } from "../features/homeDashboardModel.js";
 import {
-  monthlyBlocks,
+  collectCharges,
   trackingKpis,
   trackingRange,
   trackingRecords,
@@ -236,7 +236,7 @@ describe("one financial scope across reports", () => {
       const amount = included ? 2000 : 0;
       expect(debtSummary(scoped, derived.classLog, range.end).owed).toBe(amount);
       expect(trackingKpis(scoped, derived, range, "all", students).payments.owed).toBe(amount);
-      expect(monthlyBlocks(scoped, range.end)).toHaveLength(included ? 1 : 0);
+      expect(collectCharges(scoped, range.end).size).toBe(included ? 1 : 0);
       expect(monthlyStamps(scoped, range.end, "all", "ana")).toHaveLength(included ? 2 : 0);
     }
   });

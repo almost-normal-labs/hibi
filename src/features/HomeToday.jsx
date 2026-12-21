@@ -25,7 +25,7 @@ function firstName(name) {
 }
 
 /**
- * Short status under each student of a class card, or null when there is nothing to flag. A debt has none:
+ * Short status under each student of a class card, or null when there is nothing to flag. Money has none:
  * «Antes de empezar» already says it, so it is not repeated under the avatar.
  */
 export function noteChip(note, t) {
@@ -34,8 +34,6 @@ export function noteChip(note, t) {
       return { tone: "st-venc", text: t("{missed} absences of {total}", { missed: note.missed, total: note.total }) };
     case "ungraded":
       return { tone: "st-pend", text: t("Ungraded") };
-    case "monthlyPending":
-      return { tone: "st-pend", text: t("Monthly fee") };
     default:
       return null;
   }
@@ -118,10 +116,10 @@ function HiddenNotes({ item, onDismiss }) {
 }
 
 function stateLabel(item, now, t) {
-  if (item.state === "done") return t("Completed");
+  if (item.state === "done") return t("Recorded");
   if (item.state === "pending") return t("Not recorded");
   if (item.state === "live") return t("In progress");
-  if (item.state === "next") return `${t("Next")} · ${t("in {span}", { span: formatSpan(item.start - now) })}`;
+  if (item.state === "next") return `${t("Next (class)")} · ${t("in {span}", { span: formatSpan(item.start - now) })}`;
   return t("Scheduled");
 }
 
@@ -243,7 +241,7 @@ export function ClassCard({ item, now, derived, onRecord, onOpenRecord, onDismis
   let kicker;
   let kickerTone = "";
   if (done) {
-    kicker = `${t("Completed")} · ${range}`;
+    kicker = `${t("Recorded")} · ${range}`;
     kickerTone = "is-done";
   } else if (item.state === "live") {
     kicker = t("In progress · ends at {time}", { time: formatTime(item.end, locale) });
@@ -396,7 +394,7 @@ export function TodayAgenda({ timeline, onRecord, onOpen, onDismissNotes = undef
       rows.push(
         <article className="nx" key={item.key} aria-labelledby={`nx-${index}`}>
           <div className="k">
-            <span>{t(item.state === "live" ? "In progress" : "Next")}</span>
+            <span>{t(item.state === "live" ? "In progress" : "Next (class)")}</span>
             <span>
               {item.state === "live"
                 ? t("ends at {time}", { time: formatTime(item.end, locale) })

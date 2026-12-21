@@ -148,7 +148,7 @@ describe("Settings privacy actions", () => {
       </I18nProvider>,
     );
 
-    openSection("Welcome tutorial");
+    openSection("Interface");
     await user.click(screen.getByRole("button", { name: "Start tour" }));
     expect(onOpenOnboarding).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: "Guided setup" })).not.toBeInTheDocument();

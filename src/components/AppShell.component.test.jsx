@@ -66,7 +66,6 @@ describe("AppShell mobile navigation", () => {
               {
                 id: "settings",
                 label: "Settings",
-                mobileLabel: "Adjustments",
                 href: "/settings",
                 icon: testIcon("settings"),
               },

@@ -5,17 +5,6 @@ import { formatTime, formatTimeRange, weekdayLong, weekdayShort } from "../utils
 // 2024-01-01 is a Monday; stored weekdays use 1 = Monday … 7 = Sunday.
 const dateForWeekday = (day) => addDays("2024-01-01", (Number(day) || 1) - 1);
 
-/** Three-letter mark for a group («PRE», «SEC») or its short code («5A»). */
-export function groupMark(name = "") {
-  const code = String(name).match(/\b\d+[A-Za-z]?\b/);
-  if (code && code[0].length <= 3) return code[0].toUpperCase();
-  const letters = String(name)
-    .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
-    .replace(/[^A-Za-z]/g, "");
-  return letters.slice(0, 3).toUpperCase() || "—";
-}
-
 function sortedSlots(group) {
   return [...(group?.weeklySchedule || [])].sort(
     (a, b) => a.dayOfWeek - b.dayOfWeek || String(a.startTime).localeCompare(String(b.startTime)),

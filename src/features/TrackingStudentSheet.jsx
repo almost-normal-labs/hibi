@@ -24,7 +24,6 @@ import { studentGroupIdsOf } from "./groupLabels";
 import { groupNamesOf } from "./CommunityStudent";
 import { buildClassRecords } from "./classesDraftModel";
 import { buildClassWorkspaceSessionsForRange } from "./classesWorkspaceModel";
-import { MonthlyFeePay } from "./MonthlyFeePay";
 import { useConfirmPrompt } from "../components/ConfirmPrompt";
 import { comparisonSpan } from "./HomeMetrics";
 import { dayCode, defaultChargeId, studentSheetModel } from "./trackingStudentSheetModel";
@@ -199,7 +198,6 @@ export function TrackingStudentSheet({
   scopeKpis,
   actions,
   busy,
-  onPay,
   onUndo,
   onOpenStudent,
   openPage,
@@ -221,11 +219,6 @@ export function TrackingStudentSheet({
   const lostActions = useLostPaymentActions(actions);
   // Payments and marks are dated today, so a report of an earlier day could not show the change.
   const canLose = asOf === liveDate;
-  const debtRows = useMemo(
-    () =>
-      canLose && tab === "payments" ? studentDebtRows(state, derived, { studentId: student.id, asOf, scope }) : [],
-    [asOf, canLose, derived, scope, state, student.id, tab],
-  );
 
   const firstGroup = groupsById.get(studentGroupIdsOf(student)[0]);
   const phone = student.guardianPhone || student.phone;
@@ -320,10 +313,21 @@ export function TrackingStudentSheet({
   const severalGroups = new Set(model.charges.map((item) => item.groupId)).size > 1;
   // Payments are dated with today's date (not the report date), so «today» and Undo follow it.
   const paidToday = (date) => date === liveDate;
-  const pay = (item, amount) => {
-    setPickedCharge(item.id);
-    return onPay(item, amount);
-  };
+  const unpaid = charge && !["paid", "waived", "lost"].includes(charge.status);
+  // «Cobrar» takes everything due; a month picked from its stamp comes alone, even before its due date.
+  const debtRows = useMemo(
+    () =>
+      canLose && tab === "payments"
+        ? studentDebtRows(state, derived, {
+            studentId: student.id,
+            asOf,
+            scope,
+            upcomingChargeId: unpaid ? charge.id : "",
+          })
+        : [],
+    [asOf, canLose, charge, derived, scope, state, student.id, tab, unpaid],
+  );
+  const pickedDebt = unpaid && pickedCharge === charge.id ? charge : null;
   const chargeChip = (item) => {
     if (item.status === "paid")
       return {
@@ -618,6 +622,10 @@ export function TrackingStudentSheet({
               rows={debtRows}
               lostActions={lostActions}
               busy={busy}
+              only={pickedDebt?.id || ""}
+              label={
+                pickedDebt ? t("Collect {month}", { month: monthLong(`${pickedDebt.period}-01`, locale) }) : undefined
+              }
               className="ssh-collect"
             />
           ) : null}
@@ -720,19 +728,6 @@ export function TrackingStudentSheet({
                       ) : null}
                     </div>
                   ))}
-                </div>
-              ) : null}
-              {canLose && !["paid", "waived", "lost"].includes(charge.status) ? (
-                <div className="ssh-pay">
-                  <MonthlyFeePay
-                    key={`${charge.id}:${charge.balance}`}
-                    charge={charge}
-                    studentName={student.fullName}
-                    onPay={pay}
-                    busy={busy}
-                    fullLabel={t("Mark paid (fee)")}
-                    buttonClassName="button"
-                  />
                 </div>
               ) : null}
             </>

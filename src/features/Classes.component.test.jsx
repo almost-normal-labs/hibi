@@ -147,7 +147,7 @@ describe("Classes remote draft safety", () => {
 
     expect(await screen.findByRole("alert")).toBeInTheDocument();
     expect(present).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getAllByText("Completed").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Recorded").length).toBeGreaterThan(0);
     expect(view.navigationWarning()).toMatch(/Discard your unsaved class changes/);
   });
 
@@ -209,7 +209,7 @@ describe("Classes remote draft safety", () => {
     await user.click(screen.getByRole("button", { name: "Save class" }));
 
     await waitFor(() => expect(view.actions.saveProgress).toHaveBeenCalledOnce());
-    expect(view.actions.saveProgress).toHaveBeenCalledWith({
+    expect(view.actions.saveProgress.mock.calls[0][0]).toEqual({
       classRecords: [
         expect.objectContaining({ studentId: "s1", attendance: "P", paymentState: "Paid", amountPaid: 200 }),
       ],
@@ -267,10 +267,7 @@ describe("Classes remote draft safety", () => {
 
     await user.click(screen.getByRole("button", { name: "New class" }));
     // A new class starts as one-time.
-    expect(within(screen.getByRole("group", { name: "Class frequency" })).getAllByRole("button")[0]).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    expect(screen.getByRole("combobox", { name: "Repeats" })).toHaveTextContent("No");
     await user.click(screen.getByRole("button", { name: "Create class" }));
 
     await waitFor(() => expect(view.actions.upsertClassSchedule).toHaveBeenCalledOnce());
@@ -472,26 +469,26 @@ describe("recording a class without native dialogs", () => {
     nativeConfirm.mockRestore();
   });
 
-  it("keeps «Mark cancelled» away from Save and cancels only after a destructive confirmation", async () => {
+  it("keeps «Class didn't happen» away from Save and cancels only after a destructive confirmation", async () => {
     const user = userEvent.setup();
     const view = renderClasses();
     const bar = document.querySelector(".sheet-bar-actions");
     expect(within(bar).getByRole("button", { name: "Save class" })).toBeInTheDocument();
-    expect(within(bar).queryByRole("button", { name: "Mark cancelled" })).not.toBeInTheDocument();
+    expect(within(bar).queryByRole("button", { name: "Class didn't happen" })).not.toBeInTheDocument();
 
-    const cancel = screen.getByRole("button", { name: "Mark cancelled" });
+    const cancel = screen.getByRole("button", { name: "Class didn't happen" });
     await user.click(cancel);
-    const question = screen.getByRole("alertdialog", { name: "Mark this class as cancelled?" });
-    expect(question).toHaveAccessibleDescription("Existing payments will be preserved.");
+    const question = screen.getByRole("alertdialog", { name: "Class didn't happen?" });
+    expect(question).toHaveAccessibleDescription("It is marked as cancelled. Payments already recorded are kept.");
     expect(within(question).getByRole("button", { name: "Keep class" })).toHaveFocus();
-    expect(within(question).getByRole("button", { name: "Mark cancelled" })).toHaveClass("button-danger");
+    expect(within(question).getByRole("button", { name: "Cancel class" })).toHaveClass("button-danger");
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(cancel).toHaveFocus();
     expect(view.actions.saveProgress).not.toHaveBeenCalled();
 
     await user.click(cancel);
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Mark cancelled" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Cancel class" }));
     await waitFor(() => expect(view.actions.saveProgress).toHaveBeenCalledOnce());
     expect(view.actions.saveProgress.mock.calls[0][0].classRecords[0]).toMatchObject({ classStatus: "Cancelled" });
   });
@@ -519,9 +516,8 @@ describe("recording a class without native dialogs", () => {
       expect(dock).toHaveTextContent("Nobody marked yet");
       expect(screen.queryByRole("button", { name: "Cancelled" })).not.toBeInTheDocument();
       const row = document.querySelector(".register-cancel-row");
-      expect(row).toHaveTextContent("Class didn't happen?");
-      await user.click(within(row).getByRole("button", { name: "Mark cancelled" }));
-      expect(screen.getByRole("alertdialog", { name: "Mark this class as cancelled?" })).toBeInTheDocument();
+      await user.click(within(row).getByRole("button", { name: "Class didn't happen" }));
+      expect(screen.getByRole("alertdialog", { name: "Class didn't happen?" })).toBeInTheDocument();
     } finally {
       Object.defineProperty(window, "matchMedia", { configurable: true, value: originalMatchMedia });
     }
@@ -617,14 +613,16 @@ describe("monthly fee in the roster", () => {
     renderClasses(state);
     expect(screen.queryByText(/Own fee/)).not.toBeInTheDocument();
     for (const cell of document.querySelectorAll('[data-cell="who"]')) expect(cell.querySelector("small")).toBeNull();
-    // The fee itself still shows where it is charged.
-    expect(within(document.querySelector('[data-cell="payment"]')).getByText(/\$450/)).toBeInTheDocument();
+    // A paid month is only a dot in the payment cell.
+    expect(
+      within(document.querySelector('[data-cell="payment"]')).getByRole("img", { name: "July paid" }),
+    ).toBeVisible();
   });
 
   it("offers «Mark paid» only from the month's due date on", () => {
     // July is due on the 20th: on the 15th the class says when, without the button.
     const view = renderClasses(monthlyState({ due: dueOn(20), effectiveFrom: "2026-07" }));
-    expect(screen.getByText(`Due ${formatShortDate("2026-07-20", "en-MX")}`)).toBeInTheDocument();
+    expect(screen.getByText(`July · Due ${formatShortDate("2026-07-20", "en-MX")}`)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Mark paid" })).not.toBeInTheDocument();
     view.unmount();
 
@@ -636,9 +634,7 @@ describe("monthly fee in the roster", () => {
   it("shows the paid month until the next due date instead of asking for the new one", () => {
     const june = { id: "p-june", groupId: "g1", period: "2026-06", amount: 800, paidAt: "2026-06-20" };
     const view = renderClasses(monthlyState({ due: dueOn(20), effectiveFrom: "2026-06" }, [june]));
-    const until = formatShortDate("2026-07-19", "en-MX", { weekday: false });
-    expect(screen.getByText("June paid")).toBeInTheDocument();
-    expect(screen.getByText(new RegExp(`until ${until}`))).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "June paid" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Mark paid" })).not.toBeInTheDocument();
     view.unmount();
 
@@ -666,7 +662,8 @@ describe("new recurring class for a group", () => {
     expect(within(drawer).getByRole("button", { name: "Create class" })).toBeEnabled();
 
     // The drawer opens on a one-time class; a recurring one shows the weekday buttons.
-    await user.click(within(drawer).getByRole("button", { name: "Recurring" }));
+    await user.click(within(drawer).getByRole("combobox", { name: "Repeats" }));
+    await user.click(screen.getByRole("option", { name: "Every week" }));
     // Adding Thursday repeats the Thu 4:00 p.m. slot: the schedule note appears with the warning.
     await user.click(within(drawer).getByRole("button", { name: "Thursday" }));
     expect(within(drawer).getByText("Weekly schedule of Math")).toBeInTheDocument();
@@ -758,18 +755,21 @@ describe("edit class drawer confirmations", () => {
     const { actions } = renderEditor();
     const drawer = screen.getByRole("dialog", { name: "Edit class" });
 
-    await user.click(within(drawer).getByRole("button", { name: "Delete class" }));
-    const question = screen.getByRole("alertdialog", { name: "Delete only this class?" });
+    await user.click(within(drawer).getByRole("button", { name: "End series from this class" }));
+    const question = screen.getByRole("alertdialog", {
+      name: "Delete this class and every future class in the series?",
+    });
     expect(question).toHaveAccessibleDescription("Past classes and saved records will remain unchanged.");
-    expect(within(question).getByRole("button", { name: "Delete class" })).toHaveClass("button-danger");
+    expect(within(question).getByRole("button", { name: "End series" })).toHaveClass("button-danger");
     await user.keyboard("{Escape}");
     expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
     expect(screen.getByRole("dialog", { name: "Edit class" })).toBeInTheDocument();
     expect(actions.removeScheduledClass).not.toHaveBeenCalled();
 
-    await user.click(within(drawer).getByRole("button", { name: "Delete class" }));
-    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Delete class" }));
+    await user.click(within(drawer).getByRole("button", { name: "End series from this class" }));
+    await user.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "End series" }));
     await waitFor(() => expect(actions.removeScheduledClass).toHaveBeenCalledOnce());
+    expect(actions.removeScheduledClass).toHaveBeenCalledWith(expect.objectContaining({ scope: "future" }));
   });
 
   it("asks before closing with unsaved schedule edits", async () => {
@@ -778,12 +778,12 @@ describe("edit class drawer confirmations", () => {
     const drawer = screen.getByRole("dialog", { name: "Edit class" });
 
     await user.click(within(drawer).getByRole("button", { name: "Longer" }));
-    await user.click(within(drawer).getByRole("button", { name: "Cancel" }));
+    await user.click(within(drawer).getByRole("button", { name: "Close" }));
     const question = screen.getByRole("alertdialog", { name: "Discard the class schedule changes?" });
     await user.click(within(question).getByRole("button", { name: "Keep editing" }));
     expect(onClose).not.toHaveBeenCalled();
 
-    await user.click(within(drawer).getByRole("button", { name: "Cancel" }));
+    await user.click(within(drawer).getByRole("button", { name: "Close" }));
     await user.click(screen.getByRole("button", { name: "Discard changes" }));
     expect(onClose).toHaveBeenCalledOnce();
   });

@@ -159,8 +159,8 @@ describe("Tracking on desktop", () => {
     const user = userEvent.setup();
     const { saved } = setup();
     await user.click(screen.getByRole("tab", { name: "Payments" }));
-    expect(screen.getByText("Monthly fees · October")).toBeInTheDocument();
-    expect(screen.getByText("0 of 1")).toBeInTheDocument();
+    const list = screen.getByRole("complementary", { name: "To collect" });
+    expect(within(list).getAllByRole("button", { name: /^Collect: / })).toHaveLength(2);
     await user.click(screen.getByRole("button", { name: "Collect: Sofía Martín" }));
     const sheet = screen.getByRole("dialog", { name: "Sofía Martín" });
     expect(within(sheet).getByRole("checkbox")).toBeChecked();
@@ -170,7 +170,16 @@ describe("Tracking on desktop", () => {
         expect.objectContaining({ groupId: "g2", period: "2026-10", amount: 1200 }),
       ]),
     );
-    expect(await screen.findByText("1 of 1")).toBeInTheDocument();
+    // Paid: the student moves to «Up to date», where today's payment can be taken back.
+    await waitFor(() =>
+      expect(within(list).queryByRole("button", { name: "Collect: Sofía Martín" })).not.toBeInTheDocument(),
+    );
+    await user.click(within(list).getByRole("button", { name: /^Up to date · / }));
+    expect(within(list).getByText(/^Paid today · until /)).toBeInTheDocument();
+    await user.click(within(list).getByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(saved().students.find((student) => student.id === "s3").monthlyPayments ?? []).toEqual([]),
+    );
   });
 
   it("still collects a monthly fee before its due date from its row", async () => {
@@ -183,6 +192,7 @@ describe("Tracking on desktop", () => {
     );
     const { saved } = setup(state);
     await user.click(screen.getByRole("tab", { name: "Payments" }));
+    await user.click(screen.getByRole("button", { name: /^Up to date · / }));
     await user.click(screen.getByRole("button", { name: "Collect: Sofía Martín" }));
     const sheet = screen.getByRole("dialog", { name: "Sofía Martín" });
     expect(within(sheet).getByText(/^Due /)).toBeInTheDocument();
@@ -220,7 +230,7 @@ describe("Tracking on desktop", () => {
     expect(screen.getByRole("tab", { name: "Payments" })).toHaveAttribute("aria-selected", "true");
     const lit = document.querySelectorAll(".is-spotlit");
     expect(lit).toHaveLength(1);
-    expect(lit[0]).toHaveClass("tsr");
+    expect(lit[0]).toHaveClass("owe-row");
     expect(lit[0]).toHaveTextContent("Luna López");
   });
 
@@ -232,14 +242,14 @@ describe("Tracking on desktop", () => {
     });
     const lit = document.querySelectorAll(".is-spotlit");
     expect(lit).toHaveLength(1);
-    expect(lit[0]).toHaveClass("mrow");
+    expect(lit[0]).toHaveClass("owe-row");
     expect(lit[0]).toHaveTextContent("Sofía Martín");
   });
 
   it("lists every record in the breakdown without charging absences", async () => {
     const user = userEvent.setup();
     setup();
-    await user.click(screen.getByRole("button", { name: "Breakdown" }));
+    await user.click(screen.getByRole("button", { name: "View records" }));
     const table = screen.getByRole("table", { name: "Records" });
     const rows = within(table).getAllByRole("row").slice(1);
     expect(rows).toHaveLength(6);
@@ -261,7 +271,7 @@ describe("Tracking on desktop", () => {
     await user.click(screen.getByRole("button", { name: "Monday, October 12, 2026" }));
     await user.click(within(drawer).getByRole("button", { name: "Apply" }));
     expect(screen.getByRole("combobox", { name: "Report period" })).toHaveTextContent(/^Range · /);
-    await user.click(screen.getByRole("button", { name: "Breakdown" }));
+    await user.click(screen.getByRole("button", { name: "View records" }));
     const rows = within(screen.getByRole("table", { name: "Records" }))
       .getAllByRole("row")
       .slice(1);
@@ -306,9 +316,8 @@ describe("Tracking and lost payments", () => {
     setup(lostState());
     await openPayments(user);
     expect(document.querySelector(".tlist-foot")).toHaveTextContent("Lost");
-    // Nobody left to expect money from: no «0 of 0».
-    expect(document.querySelector(".mhd-sum")).toBeNull();
-    await user.click(screen.getByRole("button", { name: "Report date" }));
+    await user.click(screen.getByRole("combobox", { name: "Report period" }));
+    await user.click(screen.getByRole("option", { name: "Up to another day…" }));
     const dialog = screen.getByRole("dialog", { name: "Report date" });
     await user.click(within(dialog).getByRole("combobox", { name: "Report date" }));
     await user.click(screen.getByRole("button", { name: "Thursday, October 15, 2026" }));
@@ -321,10 +330,12 @@ describe("Tracking and lost payments", () => {
     expect(debts).not.toHaveTextContent("Lost");
     expect(within(debts).queryByRole("button", { name: /^Mark as lost/ })).not.toBeInTheDocument();
     // A class paid after that day reads as owed, and must not be paid again with today's date.
-    expect(within(debts).queryByRole("button", { name: /^Mark paid/ })).not.toBeInTheDocument();
-    // Nor from the month's block: today's payment would not show here, and could be recorded twice.
-    expect(document.querySelector(".mens .fee-pay")).toBeNull();
-    expect(document.querySelector(".mens")).toHaveTextContent("$1,200");
+    expect(within(debts).queryByRole("button", { name: /^Collect/ })).not.toBeInTheDocument();
+    // Nor from the list: today's payment would not show here, and could be recorded twice.
+    expect(screen.queryByRole("button", { name: /^Collect/ })).not.toBeInTheDocument();
+    expect(document.querySelector(".tlist")).toHaveTextContent("$1,200");
+    await user.click(screen.getByRole("button", { name: "Back to today" }));
+    expect([...document.querySelectorAll(".tlist-foot")].map((item) => item.textContent).join()).toContain("Lost");
   });
 
   it("sums months and classes in words, and adds the lost column to the Excel", async () => {
@@ -401,7 +412,7 @@ describe("Tracking's student sheet in a past report", () => {
     const sheet = await screen.findByRole("dialog");
     await user.click(within(sheet).getByRole("button", { name: /^Payments:/ }));
     expect(document.querySelector(".ssh-fee")).not.toBeNull();
-    expect(document.querySelector(".ssh-pay")).toBeNull();
+    expect(within(sheet).queryByRole("button", { name: /^Collect/ })).not.toBeInTheDocument();
   });
 
   it("shows the debt as owed and offers neither ⊘ nor ↶", async () => {
@@ -582,7 +593,10 @@ describe("Tracking on mobile", () => {
     );
     expect(within(sheet).getByRole("button", { name: "November · Prepa · Pending" })).toBeInTheDocument();
     expect(within(sheet).getByText("Overdue · 5 Oct")).toBeInTheDocument();
-    await user.click(within(sheet).getByRole("button", { name: "Mark paid" }));
+    // The picked month comes alone; without a pick «Cobrar» takes everything due.
+    await user.click(within(sheet).getByRole("button", { name: "Collect: Sofía Martín" }));
+    const collect = screen.getAllByRole("dialog", { name: "Sofía Martín" }).at(-1);
+    await user.click(within(collect).getByRole("button", { name: "Collect $1,200" }));
     await waitFor(() =>
       expect(saved().students.find((student) => student.id === "s3").monthlyPayments).toEqual([
         expect.objectContaining({ groupId: "g2", period: "2026-10", amount: 1200 }),

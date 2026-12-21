@@ -14,7 +14,7 @@ import {
 } from "./homeDashboardModel";
 import { chargeDebt, debtItem, studentDebtRows } from "./lostPaymentsModel";
 import {
-  monthlyBlocks,
+  collectCharges,
   trackingDerived,
   trackingKpis,
   trackingRange,
@@ -131,20 +131,17 @@ describe("what a lost debt does to the figures", () => {
     const before = workspace();
     expect(monthProjection(before, derive(before).classLog, AS_OF).monthlyDue).toBe(800);
     expect(monthProjection(state, rows, AS_OF).monthlyDue).toBe(0);
-    const block = monthlyBlocks(state, AS_OF)[0];
-    expect(block.total).toBe(0);
-    expect(block.expectedAmount).toBe(0);
-    expect(block.rows[0].charge.status).toBe("lost");
+    expect([...collectCharges(state, AS_OF).values()].flat().map((charge) => charge.status)).toEqual(["lost"]);
   });
 
-  it("keeps what was paid of a fee given up in the month's money, but not as a paid student", () => {
+  it("keeps what was paid of a fee given up, but not as a paid fee", () => {
     const base = workspace();
     base.students[0].monthlyPayments = [
       { id: "abono", groupId: "g-month", period: "2026-11", amount: 300, paidAt: "2026-11-02", partial: true },
     ];
     const state = markLost(base, [{ ...MAY, period: "2026-11" }], AS_OF);
-    const block = monthlyBlocks(state, AS_OF)[0];
-    expect(block).toMatchObject({ paidCount: 0, total: 0, paidAmount: 300, expectedAmount: 300 });
+    const [charge] = [...collectCharges(state, AS_OF).values()].flat();
+    expect(charge).toMatchObject({ status: "lost", paid: 300 });
   });
 
   it("reads a fee of an archived group like what is owed: listed as lost, not expected any more", () => {

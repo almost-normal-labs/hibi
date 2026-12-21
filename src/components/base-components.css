@@ -2244,6 +2244,10 @@
   font: 600 14px/20px var(--font-sans);
   animation: hibi-pop 0.2s ease-out both;
 }
+/* A notice never covers «Guardar clase», the button that produced it. */
+body:has(.register-bar) .toast-region {
+  bottom: 104px;
+}
 .toast .hibi-stamp {
   width: 32px;
   height: 32px;
@@ -2301,6 +2305,9 @@
     left: 16px;
     right: 16px;
     bottom: calc(var(--mobile-nav-height) + 12px);
+  }
+  body:has(.register-dock) .toast-region {
+    bottom: calc(var(--mobile-nav-height) + env(safe-area-inset-bottom) + 76px);
   }
   .toast {
     min-width: 0;

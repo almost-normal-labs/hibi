@@ -13,7 +13,6 @@ import {
   joiningOptions,
   monthlyTotal,
   nextDueDates,
-  sortStudentsByAttention,
   studentMonth,
   studentMonths,
   studentRecentClasses,
@@ -123,12 +122,6 @@ describe("student months", () => {
     });
     expect(months.get("s4").flag).toMatchObject({ kind: "overdue", amount: 150 });
     expect(months.get("s2")).toMatchObject({ average: 9, graded: 1, paid: 450, flag: { kind: "ok" } });
-    expect(sortStudentsByAttention([...months.values()]).map((month) => month.student.id)).toEqual([
-      "s4",
-      "s1",
-      "s3",
-      "s2",
-    ]);
     expect(studentMonth(state, derived, state.students[0], AS_OF, { groupId: "g-old" }).classes).toBe(0);
   });
 

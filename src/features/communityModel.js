@@ -143,18 +143,6 @@ export function studentMonths(state, derived, asOf, students = state.students ||
   return new Map(students.map((student) => [student.id, studentMonth(state, derived, student, asOf, { charges })]));
 }
 
-/** Students with something pending first (overdue, low attendance, then pending), then everyone else by name. */
-export function sortStudentsByAttention(months) {
-  const rank = { overdue: 0, lowAttendance: 1, owes: 2, ok: 3 };
-  return [...months].sort(
-    (left, right) =>
-      rank[left.flag.kind] - rank[right.flag.kind] ||
-      (left.flag.kind === "lowAttendance" ? (left.attendance ?? 1) - (right.attendance ?? 1) : 0) ||
-      right.owed - left.owed ||
-      left.student.fullName.localeCompare(right.student.fullName),
-  );
-}
-
 /** Latest recorded classes of a student, newest first, with the grade of that class. */
 export function studentRecentClasses(state, derived, studentId, limit = 5) {
   const groupsById = new Map((state.groups || []).map((group) => [group.id, group]));

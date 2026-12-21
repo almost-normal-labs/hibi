@@ -13,7 +13,6 @@ import {
   formatScore,
   formatShortDate,
   formatTime,
-  monthLong,
   weekdayShort,
 } from "../utils/displayFormat";
 import {
@@ -118,23 +117,12 @@ export function ClassHistory({
     derivedRows.some((row) => session.rows.some((item) => item.id === row.id) && Number(row.outstanding) > 0),
   ).length;
   const kpis = [
-    { label: t(compact ? "Recorded" : "Classes completed"), value: String(recorded.length) },
-    {
-      // Named with its month: Inicio counts the last 30 days, so a bare «Sin registrar» read as a contradiction.
-      label: t("Not recorded in {month}", { month: monthLong(`${month}-01`, locale) }),
-      value: String(monthSessions.filter((session) => session.statusLabel === "Pending").length),
-      tone: "pend",
-    },
     { label: t("Attendance"), value: formatPercent(attendanceRatio(recorded), locale) },
-    ...(compact
-      ? []
-      : [
-          {
-            label: t("Assignment average"),
-            value: averages.length ? formatScore(averages.reduce((a, b) => a + b, 0) / averages.length, locale) : "—",
-          },
-          { label: t("Unpaid classes"), value: String(unpaid), tone: unpaid ? "bad" : "" },
-        ]),
+    {
+      label: t("Assignment average"),
+      value: averages.length ? formatScore(averages.reduce((a, b) => a + b, 0) / averages.length, locale) : "—",
+    },
+    { label: t("Unpaid classes"), value: String(unpaid), tone: unpaid ? "bad" : "" },
   ];
   const byWeek = new Map();
   filtered.forEach((session) => {
@@ -247,7 +235,7 @@ export function ClassHistory({
                       {subtitle ? <small>{subtitle}</small> : null}
                     </span>
                     <span className={`history-status ${status ? `st ${status.className}` : ""}`}>
-                      {status ? status.text : <span className="sr-only">{t("Completed")}</span>}
+                      {status ? status.text : <span className="sr-only">{t("Recorded")}</span>}
                     </span>
                     {open ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}
                   </button>

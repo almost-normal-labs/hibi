@@ -50,6 +50,24 @@ const PERIOD_ITEMS = [
   { value: "yearly", label: "Yearly" },
 ];
 
+// «Mensual» is where the money and attendance figures say most; the period last chosen stays on this device.
+const PERIOD_KEY = "hibi:home-period:v1";
+function readHomePeriod() {
+  try {
+    const stored = localStorage.getItem(PERIOD_KEY);
+    return PERIOD_ITEMS.some((item) => item.value === stored) ? stored : "monthly";
+  } catch {
+    return "monthly";
+  }
+}
+function storeHomePeriod(period) {
+  try {
+    localStorage.setItem(PERIOD_KEY, period);
+  } catch {
+    // Without storage the period simply starts on «Mensual» again.
+  }
+}
+
 function capitalize(text) {
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
@@ -209,7 +227,11 @@ export default function Home({
     const id = window.setInterval(update, 60_000);
     return () => window.clearInterval(id);
   }, [asOf]);
-  const [period, setPeriod] = useState("weekly");
+  const [period, setPeriod] = useState(readHomePeriod);
+  const choosePeriod = (value) => {
+    setPeriod(value);
+    storeHomePeriod(value);
+  };
   const [explorer, setExplorer] = useState(null);
   // Each card shows one of its metric's views, drawn at random on every visit; the detail opens on it.
   const [cardViews, setCardViews] = useState(() => ({
@@ -343,7 +365,9 @@ export default function Home({
   const runAttention = (item) => {
     const spotlight = attentionSpotlight(item);
     if (item.action.type === "record") return openClass(item.action.session, spotlight);
-    if (item.action.type === "monthly") return openTracking("collections", spotlight);
+    // Money is collected in «Por cobrar», on every screen size.
+    if (item.action.type === "monthly" || item.action.metric === "collections")
+      return openTracking("collections", spotlight);
     if (compact) return openTracking(item.action.metric, spotlight);
     if (period !== "monthly" && item.kind === "lowAttendance") setPeriod("monthly");
     openExplorer(item.action.metric, item.action.focus, spotlight);
@@ -518,7 +542,7 @@ export default function Home({
           <h2 id="home-period-title">{periodTitle(period, asOf, t, locale)}</h2>
           <div className="sh-tools">
             {scope}
-            <Segmented value={period} onChange={setPeriod} label={t("Period")} items={PERIOD_ITEMS} />
+            <Segmented value={period} onChange={choosePeriod} label={t("Period")} items={PERIOD_ITEMS} />
           </div>
         </div>
         {explorer ? (

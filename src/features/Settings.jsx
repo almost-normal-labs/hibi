@@ -138,6 +138,7 @@ export default function Settings({
   registerNavigationBlocker,
   onDeleteAccount,
   onOpenOnboarding,
+  openPage = undefined,
   derived = undefined,
   account = undefined,
   intent = undefined,
@@ -1403,7 +1404,7 @@ export default function Settings({
     </>
   );
 
-  const unitField = (key, label, unit, { min = 0, max = undefined, step = 1, percent = false } = {}) => (
+  const unitField = (key, label, unit, { min = 0, max = undefined, step = 1, scale = 1 } = {}) => (
     <Field label={label}>
       <span className="unit-input">
         <Input
@@ -1411,10 +1412,8 @@ export default function Settings({
           min={min}
           max={max}
           step={step}
-          value={percent ? Math.round(draft[key] * 100) : draft[key]}
-          onChange={(event) =>
-            setDraft({ ...draft, [key]: percent ? Number(event.target.value) / 100 : Number(event.target.value) })
-          }
+          value={scale === 1 ? draft[key] : Number((draft[key] * scale).toFixed(1))}
+          onChange={(event) => setDraft({ ...draft, [key]: Number(event.target.value) / scale })}
         />
         <span aria-hidden="true">{unit}</span>
       </span>
@@ -1438,8 +1437,8 @@ export default function Settings({
         {unitField("defaultClassHours", uiT("Default duration"), uiT("hours"), { step: 0.25 })}
         {unitField("hourlyRateMxn", uiT("Hourly rate"), uiT("MXN / hour"))}
         {unitField("recentProjectionWeeks", uiT("Projection window"), uiT("weeks"), { min: 1 })}
-        {unitField("lowGradeThreshold", uiT("Low grade, below"), "%", { max: 100, percent: true })}
-        {unitField("lowAttendanceThreshold", uiT("Low attendance, below"), "%", { max: 100, percent: true })}
+        {unitField("lowGradeThreshold", uiT("Low grade, below"), uiT("out of 10"), { max: 10, step: 0.5, scale: 10 })}
+        {unitField("lowAttendanceThreshold", uiT("Low attendance, below"), "%", { max: 100, scale: 100 })}
       </div>
       <div className="settings-effects">
         <h3 className="overline">{uiT("With these values")}</h3>
@@ -1520,31 +1519,18 @@ export default function Settings({
               </small>
             ) : null}
           </span>
-          {effects.lowGrades.length ? <span className="st st-venc">{uiT("Review")}</span> : <span />}
+          {effects.lowGrades.length ? (
+            <Button onClick={() => openPage?.("grades", { type: "open-tracking", tab: "grades" })}>
+              {uiT("Review")}
+            </Button>
+          ) : (
+            <span />
+          )}
         </div>
       </div>
       {saveFooter}
     </>
   );
-
-  const tutorial = onOpenOnboarding ? (
-    <div>
-      <h2>{uiT("Welcome tutorial")}</h2>
-      <p>{uiT("Revisit Hibi’s main features or set up another group with guidance.")}</p>
-      <div className="settings-tour-actions">
-        <Button icon={Sparkles} onClick={() => onOpenOnboarding()}>
-          {uiT("Start tour")}
-        </Button>
-      </div>
-      <div className="settings-note">
-        <LockKeyhole aria-hidden="true" size={18} />
-        <span>
-          <strong>{uiT("End-to-end encryption")}</strong>
-          <small>{uiT("Your tutorial progress and classroom data stay protected with E2EE.")}</small>
-        </span>
-      </div>
-    </div>
-  ) : null;
 
   const soundSwitch = (
     <Switch
@@ -1584,6 +1570,16 @@ export default function Settings({
         </span>
         {soundSwitch}
       </div>
+      {onOpenOnboarding ? (
+        <div className="fx">
+          <span>
+            <b>{uiT("Welcome tutorial")}</b>
+          </span>
+          <Button icon={Sparkles} onClick={() => onOpenOnboarding()}>
+            {uiT("Start tour")}
+          </Button>
+        </div>
+      ) : null}
     </>
   );
 
@@ -1600,17 +1596,6 @@ export default function Settings({
       }),
       content: classes,
     },
-    ...(tutorial
-      ? [
-          {
-            id: "tutorial",
-            icon: Sparkles,
-            title: uiT("Welcome tutorial"),
-            summary: uiT("Tour and guided setup"),
-            content: tutorial,
-          },
-        ]
-      : []),
     {
       id: "interface",
       icon: Globe2,
@@ -1653,7 +1638,7 @@ export default function Settings({
           {account?.email ? (
             <span className="overline">{uiT("Your account · {email}", { email: account.email })}</span>
           ) : null}
-          <h1>{uiT("Settings (short)")}</h1>
+          <h1>{uiT("Settings")}</h1>
         </div>
         <section className="settings-group">
           <h2 className="overline">{uiT("Classes")}</h2>
@@ -1694,7 +1679,9 @@ export default function Settings({
             <span>{uiT("Sound effects")}</span>
             {soundSwitch}
           </div>
-          {tutorial ? valueRow("tutorial", uiT("Welcome tutorial"), uiT("See it again")) : null}
+          {onOpenOnboarding ? (
+            <ListRow name={uiT("Welcome tutorial")} value={uiT("See it again")} onClick={() => onOpenOnboarding()} />
+          ) : null}
         </section>
         <section className="settings-group">
           <h2 className="overline">{uiT("Your data")}</h2>
@@ -1779,7 +1766,7 @@ export default function Settings({
           ) : null}
         </BottomSheet>
         <BottomSheet
-          open={["language", "appearance", "tutorial", "records", "privacy"].includes(mobileSheet)}
+          open={["language", "appearance", "records", "privacy"].includes(mobileSheet)}
           onClose={() => setMobileSheet("")}
           title={
             mobileSheet === "language"

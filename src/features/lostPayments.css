@@ -78,28 +78,46 @@
 }
 
 .debt-row {
-  min-height: 44px;
-  display: grid;
-  grid-template-columns: 56px minmax(0, 1fr) auto 32px;
-  gap: 12px;
+  display: flex;
   align-items: center;
+  gap: 8px;
   border-top: 1px solid var(--line-soft);
-  font: 600 14px/20px var(--font-sans);
-  color: var(--sumi);
 }
 
-.debt-row > b {
+.debt-main {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) auto;
+  gap: 0 12px;
+  align-items: center;
+  padding: 6px 0;
+  border: 0;
+  background: none;
+  font: 600 14px/20px var(--font-sans);
+  color: var(--sumi);
+  text-align: left;
+}
+
+button.debt-main {
+  cursor: pointer;
+}
+
+button.debt-main:hover > b {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.debt-main > b {
   font-weight: 800;
   white-space: nowrap;
 }
 
 .debt-when {
   min-width: 0;
-  overflow: hidden;
   color: var(--sumi-muted);
   font-size: 13px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .debt-when.is-bad {
@@ -115,7 +133,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.debt-row.is-lost > b {
+.debt-row.is-lost b {
   color: var(--sumi-muted);
 }
 
@@ -152,11 +170,6 @@
   flex-wrap: wrap;
   gap: 16px;
   margin-top: 6px;
-}
-
-.mrow s.mamt {
-  color: var(--sumi-muted);
-  text-decoration-thickness: 2px;
 }
 
 .lost-class {
@@ -405,10 +418,6 @@
     grid-template-columns: 20px minmax(0, 1fr) auto;
     margin-right: 52px;
   }
-
-  .debt-row {
-    grid-template-columns: 56px minmax(0, 1fr) auto 40px;
-  }
 }
 
 @media (pointer: coarse) {
@@ -421,30 +430,18 @@
 }
 
 @media (max-width: 780px) {
-  .debts .debt-row {
-    grid-template-columns: minmax(0, 1fr) auto 40px;
-    row-gap: 0;
-    padding-block: 6px;
+  /* The month over its date, the amount beside both. */
+  .debt-main {
+    grid-template-columns: minmax(0, 1fr) auto;
   }
 
-  .debts .debt-row > b {
+  .debt-main > b,
+  .debt-when {
     grid-column: 1;
-    grid-row: 1;
   }
 
-  .debts .debt-when {
-    grid-column: 1;
-    grid-row: 2;
-    white-space: normal;
-  }
-
-  .debts .debt-row > :nth-child(3) {
+  .debt-main > .debt-amount {
     grid-column: 2;
-    grid-row: 1 / span 2;
-  }
-
-  .debts .debt-action {
-    grid-column: 3;
     grid-row: 1 / span 2;
   }
 
@@ -504,11 +501,6 @@
     content: none;
   }
 
-  .debt-row,
-  .debts .debt-row {
-    grid-template-columns: 56px minmax(0, 1fr) auto auto;
-  }
-
   .lost-row {
     grid-template-columns: 40px minmax(0, 1fr) auto auto;
   }
@@ -520,11 +512,5 @@
   .ssh-debt {
     grid-template-columns: minmax(0, 1fr) auto;
     column-gap: 8px;
-  }
-}
-
-@media (pointer: coarse) and (max-width: 780px) {
-  .debts .debt-row {
-    grid-template-columns: minmax(0, 1fr) auto auto;
   }
 }

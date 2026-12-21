@@ -20,8 +20,8 @@ test("keeps real names and live counts correct after switching Spanish to Englis
   await page.locator(".hibi-sidebar").getByRole("link", { name: "Comunidad", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Comunidad", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Abrir Home", exact: true })).toBeVisible();
-  await expect(page.getByRole("tab", { name: "Todos", exact: true })).toBeVisible();
-  await page.locator(".hibi-sidebar").getByRole("link", { name: "Configuración", exact: true }).click();
+  await expect(page.getByRole("tab", { name: "Alumnos", exact: true })).toBeVisible();
+  await page.locator(".hibi-sidebar").getByRole("link", { name: "Ajustes", exact: true }).click();
   await page.getByRole("button", { name: /^Interfaz/ }).click();
   await page.getByRole("button", { name: "EN", exact: true }).click();
   await page.locator(".hibi-sidebar").getByRole("link", { name: "Community", exact: true }).click();
@@ -112,7 +112,9 @@ test("records mobile timing with 1000 students and exercises the paged directory
   await page.locator(".hibi-mobile-nav").getByRole("link", { name: "Tracking", exact: true }).click();
   await slowExpect(page.getByRole("button", { name: "Grades", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Payments", exact: true }).click();
-  await slowExpect(page.getByText("1000 students", { exact: true })).toBeVisible();
+  // «Por cobrar» paints its first rows; «Show N more» brings the rest.
+  await slowExpect(page.getByRole("button", { name: /^Collect: Person/ })).toHaveCount(5);
+  await page.getByRole("button", { name: "Show 995 more", exact: true }).click();
   await slowExpect(page.getByRole("button", { name: /^Person 0000/ })).toBeVisible();
   await page.evaluate(
     () => new Promise((resolve) => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve))),

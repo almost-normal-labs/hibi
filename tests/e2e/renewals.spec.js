@@ -32,29 +32,44 @@ test("a cancellation, discount and makeup share the workspace after reload", asy
     localStorage.setItem("hibi:language:v1", "es");
   });
   await page.goto("/classes");
-  const dialog = page.locator(".rn dialog[open]");
-  const tap = (name) => dialog.getByRole("button", { name, exact: true }).tap();
-  await page.getByRole("button", { name: "Marcar cancelada" }).tap();
-  await expect(dialog).toContainText("16 ene");
+  const sheet = page.locator(".rn-sheet");
+  const tap = (name) => sheet.getByRole("button", { name, exact: true }).tap();
+  const choose = async (field, option) => {
+    await sheet.getByRole("combobox", { name: field, exact: true }).tap();
+    await page.getByRole("option", { name: option, exact: true }).tap();
+  };
+  await page.getByRole("button", { name: "No hubo clase" }).tap();
+  // «Recorrer el pago» comes chosen, for the next payments too.
+  await expect(sheet.getByRole("radio", { name: /^Recorrer el pago/ })).toBeChecked();
+  await expect(sheet).toContainText("16 ene");
   await tap("Ajustar por alumno");
-  await dialog.getByLabel("Compensación de Diego").selectOption("discount");
-  await tap("Ver resumen");
-  await tap("Confirmar cancelación");
-  await expect(dialog).toContainText("$750");
-  await page.reload();
-  await page.locator(".rn-bar").tap();
-  await expect(dialog).toContainText("$750");
+  await choose("Compensación de Diego", "Descontar");
+  await tap("Cancelar clase");
+  await expect(sheet).toHaveCount(0);
+  await expect(page.locator(".toast", { hasText: "Clase cancelada" })).toBeVisible();
+
+  // The payments live with the group's «Forma de cobro».
+  const openPayments = async () => {
+    await page.goto("/community");
+    await page.getByRole("button", { name: "Grupos", exact: true }).tap();
+    await page.getByRole("button", { name: "Abrir Sabatino" }).tap();
+    await page.getByRole("button", { name: /^Próximos pagos/ }).tap();
+  };
+  await openPayments();
+  await expect(sheet).toContainText("$750");
   await tap("Historial y reposiciones (1)");
   await tap("Programar reposición");
   await tap("Guardar reposición");
-  await expect(dialog).toContainText("9 ene");
-  await expect(dialog).not.toContainText("$750");
-  await dialog.locator(".rn-person").filter({ hasText: "Ana" }).tap();
-  await dialog.getByLabel("Forma de cobro").selectOption("fixed");
-  await dialog.getByLabel("Próximo pago").fill("2027-01-15");
+  await expect(sheet).toContainText("9 ene");
+  await expect(sheet).not.toContainText("$750");
+  await sheet.locator(".rn-person").filter({ hasText: "Ana" }).tap();
+  await choose("Forma de cobro", "Día fijo del mes");
+  await sheet.getByRole("combobox", { name: "Próximo pago", exact: true }).tap();
+  const calendar = page.getByRole("dialog", { name: "Elegir fecha" });
+  await calendar.getByRole("button", { name: /15 de enero de 2027/ }).tap();
   await tap("Guardar cambio");
-  await expect(dialog.locator(".rn-person").filter({ hasText: "Ana" })).toContainText("15 feb");
-  await expect(dialog.locator(".rn-person").filter({ hasText: "Diego" })).toContainText("13 feb");
+  await expect(sheet.locator(".rn-person").filter({ hasText: "Ana" })).toContainText("15 feb");
+  await expect(sheet.locator(".rn-person").filter({ hasText: "Diego" })).toContainText("13 feb");
   await page.reload();
   const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("minimal-class-manager:v1")));
   expect(stored.groups[0].renewals[0]).toMatchObject({ reverted: true, scheduleId: stored.classSchedules[0].id });

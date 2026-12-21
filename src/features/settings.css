@@ -194,27 +194,10 @@
   font-size: 13px;
 }
 
-.settings-tour-actions,
 .button-cluster {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.settings-note {
-  display: flex;
-  gap: 12px;
-  align-items: flex-start;
-  margin-top: 20px;
-  padding: 14px 16px;
-  border-radius: var(--radius-lg);
-  background: var(--washi);
-}
-
-.settings-note svg {
-  flex: none;
-  margin-top: 2px;
-  color: var(--jade-strong);
 }
 
 .privacy-facts {
@@ -248,7 +231,6 @@
 }
 
 .privacy-facts span,
-.settings-note span,
 .danger-line span,
 .settings-data-action > span,
 .workspace-key-row span,
@@ -258,7 +240,6 @@
 }
 
 .privacy-facts small,
-.settings-note small,
 .danger-line small,
 .settings-data-action small,
 .workspace-key-row small {

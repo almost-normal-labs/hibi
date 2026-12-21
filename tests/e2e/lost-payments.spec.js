@@ -60,19 +60,19 @@ test.describe("pagos perdidos en escritorio", () => {
     await seed(page);
     await page.goto("/progress");
     await page.getByRole("tab", { name: "Pagos" }).click();
-    await page.locator(".tsr", { hasText: "Luna Ortiz" }).click();
+    await page.locator(".owe-who", { hasText: "Luna Ortiz" }).click();
     const debts = page.locator(".debts");
     await expect(debts.locator(".debt-row")).toHaveCount(8);
 
     // Lost does not count as owed; nothing is added to what was collected.
     await debts.getByRole("button", { name: "Dar por perdido: Mayo" }).click();
     await expect(page.locator(".tlist-foot", { hasText: "Perdidos" })).toContainText("$800");
-    await expect(page.locator(".tsr", { hasText: "Luna Ortiz" })).toContainText("$5,600");
+    await expect(page.locator(".owe-row", { hasText: "Luna Ortiz" })).toContainText("$5,600");
     await expect(page.locator(".stats")).toContainText("$0");
 
     await page.locator(".toast", { hasText: "Mayo perdida" }).getByRole("button", { name: "Deshacer" }).click();
     await expect(page.locator(".tlist-foot", { hasText: "Perdidos" })).toHaveCount(0);
-    await expect(page.locator(".tsr", { hasText: "Luna Ortiz" })).toContainText("$6,400");
+    await expect(page.locator(".owe-row", { hasText: "Luna Ortiz" })).toContainText("$6,400");
 
     await debts.getByRole("button", { name: "Dar por perdido: Abril" }).click();
     await expect(page.locator(".tlist-foot", { hasText: "Perdidos" })).toContainText("$800");
@@ -90,21 +90,22 @@ test.describe("pagos perdidos en escritorio", () => {
     await expect(panel.getByRole("heading", { name: "Perdidos · $800" })).toBeVisible();
     await panel.getByRole("button", { name: /Recuperar: Mayo/ }).click();
     await expect(panel).toHaveCount(0);
-    await expect(page.locator(".tsr", { hasText: "Luna Ortiz" })).toContainText("$6,400");
+    await expect(page.locator(".owe-row", { hasText: "Luna Ortiz" })).toContainText("$6,400");
   });
 
   test("un reporte anterior muestra la deuda como adeudada y Comunidad conserva lo escrito", async ({ page }) => {
     await seed(page);
     await page.goto("/progress");
     await page.getByRole("tab", { name: "Pagos" }).click();
-    await page.locator(".tsr", { hasText: "Diego Mora" }).click();
+    await page.locator(".owe-who", { hasText: "Diego Mora" }).click();
     await page
       .locator(".debts")
       .getByRole("button", { name: /^Dar por perdido/ })
       .click();
     await expect(page.locator(".tlist-foot", { hasText: "Perdidos" })).toContainText("$250");
 
-    await page.getByRole("button", { name: "Fecha de consulta", exact: true }).click();
+    await page.getByRole("combobox", { name: "Periodo de consulta" }).click();
+    await page.getByRole("option", { name: "Hasta otro día…" }).click();
     const dialog = page.getByRole("dialog", { name: "Fecha de consulta" });
     await dialog.getByRole("combobox", { name: "Fecha de consulta" }).click();
     await page.getByRole("dialog", { name: "Elegir fecha" }).locator(".date-day", { hasText: /^3$/ }).first().click();
@@ -163,7 +164,7 @@ test.describe("pagos perdidos en tableta", () => {
     await seed(page);
     await page.goto("/progress");
     await page.getByRole("tab", { name: "Pagos" }).click();
-    await page.locator(".tsr", { hasText: "Luna Ortiz" }).click();
+    await page.locator(".owe-who", { hasText: "Luna Ortiz" }).click();
     const button = page.locator(".debts").getByRole("button", { name: "Dar por perdido: Mayo" });
     const box = await button.boundingBox();
     expect(box.width).toBeGreaterThanOrEqual(40);
@@ -212,12 +213,11 @@ test.describe("pagos perdidos en teléfono", () => {
     await seed(page);
     await page.goto("/progress");
     await page.getByText("Pagos", { exact: true }).first().click();
-    // Luna also has a row under «Mensualidades», which on a phone now comes first; her sheet opens from the list.
-    await page.locator("button.list-row", { hasText: "Luna Ortiz" }).click();
+    await page.locator(".owe-who", { hasText: "Luna Ortiz" }).click();
     await page.locator('.ssh-stamp[aria-label^="Mayo"]').click();
     await page.locator(".ssh-fee-foot .lost-icon").click();
     await expect(page.locator(".ssh-chip")).toContainText("Perdida · hoy");
-    await expect(page.locator(".ssh-pay")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Cobrar mayo/ })).toHaveCount(0);
     await expect(page.locator('.ssh-stamp[aria-label^="Mayo"]')).toHaveClass(/is-lost/);
     await page.locator(".ssh-fee-foot .lost-icon").click();
     await expect(page.locator(".ssh-chip")).toContainText("Vencida");

@@ -38,6 +38,6 @@ describe("hibi translations", () => {
 
   it("keeps English unchanged when English is selected", () => {
     expect(translateUiText("Setup", SUPPORTED_LANGUAGES.ENGLISH)).toBe("Setup");
-    expect(translateUiText("Setup", SUPPORTED_LANGUAGES.SPANISH)).toBe("Configuración");
+    expect(translateUiText("Setup", SUPPORTED_LANGUAGES.SPANISH)).toBe("Ajustes");
   });
 });

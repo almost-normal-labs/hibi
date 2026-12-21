@@ -8,7 +8,7 @@ import { sumMoney } from "../domain/money.js";
 import { formatMoney, formatShortDate, monthLong, monthShort } from "../utils/displayFormat";
 import { lostSummary, staleDebts } from "./homeDashboardModel";
 import { debtItem } from "./lostPaymentsModel";
-import { CollectButton } from "./CollectSheet";
+import { CollectButton, CollectSheet } from "./CollectSheet";
 import "./lostPayments.css";
 
 const STALE_FILTERS = [3, 6, 12];
@@ -37,7 +37,7 @@ function debtLabeler(items, groups, locale) {
 }
 
 /** «4 meses · abr a jul» / «2 clases · 12 feb y 19 feb» / «2 meses y 1 clase». */
-function debtSpan(items, t, locale, inactive = false) {
+export function debtSpan(items, t, locale, inactive = false) {
   const names = items.map((item) =>
     item.kind === "monthly" ? monthShort(`${item.period}-01`, locale) : shortDay(item.date, locale),
   );
@@ -122,22 +122,6 @@ export function useLostPaymentActions(actions) {
       run(() =>
         actions?.recoverPayments?.([debtItem(studentId, debt)], t("Recovered · {amount}", { amount: amountOf(debt) })),
       ),
-    payFee: (charge, amount) => {
-      const money = formatMoney(amount, locale);
-      const month = monthLong(`${charge.period}-01`, locale);
-      const message =
-        amount < charge.balance
-          ? t("{amount} paid toward {month}", { amount: money, month })
-          : t("{month} paid · {amount}", { month: capitalize(month), amount: money });
-      return run(() => actions?.payFee?.(charge, amount, message));
-    },
-    payClass: (debt) =>
-      run(() =>
-        actions?.markClassPaid?.(
-          debt.classId,
-          t("Class of {date} paid · {amount}", { date: shortDay(debt.date, locale), amount: amountOf(debt) }),
-        ),
-      ),
     /** «Cobrar»: what `allocatePayment` planned, in one change and one «Deshacer». */
     collect: (studentId, studentName, plan) => {
       const items = plan.items.map(({ debt, amount }) =>
@@ -164,9 +148,9 @@ export function useLostPaymentActions(actions) {
 }
 
 /**
- * «Adeudos» of one student: pay it, give it up or recover it, one line per month or class. Only
- * `editable` on today's figures: a payment or a mark is dated today, so a report of an earlier day
- * could not show it, and may list as owed a class that was paid after that day.
+ * «Adeudos» of one student, one line per month or class: tap it to collect just that one, ⊘ gives it up,
+ * ↶ recovers it; «Cobrar» takes them all. Only `editable` on today's figures: a payment or a mark is dated
+ * today, so a report of an earlier day could not show it, and may list as owed a class paid after that day.
  */
 export function StudentDebts({
   studentId,
@@ -180,6 +164,7 @@ export function StudentDebts({
 }) {
   const Heading = /** @type {"h3" | "h4"} */ (heading);
   const { t, locale } = useI18n();
+  const [only, setOnly] = useState("");
   if (!rows.length) return null;
   const working = busy || lostActions.busy;
   const severalGroups = new Set(rows.map((debt) => debt.groupId)).size > 1;
@@ -214,32 +199,31 @@ export function StudentDebts({
         // A pending class already reads as its group.
         const when = group && (debt.lost || debt.kind === "monthly") ? `${group} · ${state}` : state;
         const tone = debt.lost ? "" : debt.kind === "class" ? "" : debt.canLose ? "is-bad" : "is-pend";
-        return (
-          <div className={`debt-row ${debt.lost ? "is-lost" : ""}`.trim()} key={debt.key}>
+        const main = (
+          <>
             <b>{title}</b>
             <span className={`debt-when ${tone}`.trim()}>{when}</span>
             {debt.lost ? (
               <s className="debt-amount">{formatMoney(debt.amount, locale)}</s>
-            ) : !editable ? (
-              <span className="debt-amount">{formatMoney(debt.amount, locale)}</span>
             ) : (
-              // One tap settles the whole debt; an abono, or several at once, goes through «Cobrar».
-              <span className="fee-pay">
-                <span className="debt-amount">{formatMoney(debt.amount, locale)}</span>
-                <button
-                  type="button"
-                  className="mbtn"
-                  aria-label={`${t("Mark paid (fee)")}: ${name}`}
-                  disabled={working}
-                  onClick={() =>
-                    debt.kind === "monthly"
-                      ? lostActions.payFee(debt.charge, debt.charge.balance)
-                      : lostActions.payClass(debt)
-                  }
-                >
-                  {t("Mark paid (fee)")}
-                </button>
-              </span>
+              <span className="debt-amount">{formatMoney(debt.amount, locale)}</span>
+            )}
+          </>
+        );
+        return (
+          <div className={`debt-row ${debt.lost ? "is-lost" : ""}`.trim()} key={debt.key}>
+            {debt.lost || !editable ? (
+              <div className="debt-main">{main}</div>
+            ) : (
+              <button
+                type="button"
+                className="debt-main"
+                aria-label={`${t("Collect")}: ${name}`}
+                disabled={working}
+                onClick={() => setOnly(debt.key)}
+              >
+                {main}
+              </button>
             )}
             <span className="debt-action">
               {debt.lost ? (
@@ -256,6 +240,16 @@ export function StudentDebts({
           </div>
         );
       })}
+      <CollectSheet
+        open={Boolean(only) && editable}
+        only={only}
+        onClose={() => setOnly("")}
+        studentId={studentId}
+        studentName={studentName}
+        rows={rows}
+        lostActions={lostActions}
+        busy={busy}
+      />
     </div>
   );
 }

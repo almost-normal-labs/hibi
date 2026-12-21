@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import { useI18n } from "../i18n/index.jsx";
 import { IconButton, ListRow } from "../components/ui";
 import { useCompactViewport } from "../components/OverlayContext";
@@ -30,12 +30,12 @@ export function calendarTone(session, primaryKey, currentDate = "", currentTime 
 }
 
 const TONE_LABEL = {
-  done: { label: "Completed", className: "st-done", mobile: "Recorded" },
-  pending: { label: "Not recorded", className: "st-pend", mobile: "Not recorded" },
-  live: { label: "In progress", className: "st-next", mobile: "In progress" },
-  next: { label: "Next", className: "st-next", mobile: "Next" },
-  scheduled: { label: "Scheduled", className: "st-prog", mobile: "Scheduled" },
-  cancelled: { label: "Cancelled", className: "st-prog", mobile: "Cancelled" },
+  done: { label: "Recorded", className: "st-done" },
+  pending: { label: "Not recorded", className: "st-pend" },
+  live: { label: "In progress", className: "st-next" },
+  next: { label: "Next (class)", className: "st-next" },
+  scheduled: { label: "Scheduled", className: "st-prog" },
+  cancelled: { label: "Cancelled", className: "st-prog" },
 };
 
 // A day shows every class when they fit in four lines; past that, three and «+N más».
@@ -81,13 +81,16 @@ export function ClassCalendar({
   };
   const studentCount = (session) => rosterForClassSession(state, session).length;
   const kicker = `${weekdayLong(selectedDate, locale)}${selectedDate === currentDate ? ` · ${t("Today")}` : ""}`;
+  // Same rule as the class screen: planned, still to come and without a record.
+  const editable = (session) =>
+    !(session.rows || []).length &&
+    (session.occurrenceDate || session.classDate) >= currentDate &&
+    Boolean(session.classScheduleId || session.scheduleSlotId || session.exceptionId);
   const cardAction = (session, tone) => {
     if (tone === "done") return { label: "View record", run: () => onOpen(session) };
     if (tone === "pending" || tone === "next") return { label: "Record class", run: () => onOpen(session) };
     if (tone === "cancelled") return null;
-    const editable =
-      !(session.rows || []).length && (session.classScheduleId || session.scheduleSlotId || session.exceptionId);
-    return editable
+    return editable(session)
       ? { label: "Edit class", run: () => onEdit(session) }
       : { label: "Open class", run: () => onOpen(session) };
   };
@@ -194,7 +197,7 @@ export function ClassCalendar({
             </span>
             <span>
               <i style={{ background: "var(--bermellon)" }} />
-              {t("Next")}
+              {t("Next (class)")}
             </span>
             <span>
               <i style={{ background: "var(--sumi-subtle)" }} />
@@ -227,21 +230,29 @@ export function ClassCalendar({
               {selected.map((session) => {
                 const tone = calendarTone(session, primaryKey, currentDate, currentTime);
                 return (
-                  <ListRow
-                    key={session.key}
-                    avatar={<span className="list-time">{formatTime(session.startTime, locale)}</span>}
-                    name={session.title}
-                    context={
-                      <>
-                        {(session.rows || []).length
-                          ? sessionInsight(state, session, derivedRows, t, locale).text
-                          : `${formatHours(session.durationHours, locale)}${session.format === "group" ? ` · ${t("{count} students", { count: studentCount(session) })}` : ""}`}
-                        <span className={`st ${TONE_LABEL[tone].className}`}>{t(TONE_LABEL[tone].mobile)}</span>
-                      </>
-                    }
-                    className="with-time"
-                    onClick={() => ((session.rows || []).length ? setSheetSession(session) : onOpen(session))}
-                  />
+                  <div className="day-row" key={session.key}>
+                    <ListRow
+                      avatar={<span className="list-time">{formatTime(session.startTime, locale)}</span>}
+                      name={session.title}
+                      context={
+                        <>
+                          {(session.rows || []).length
+                            ? sessionInsight(state, session, derivedRows, t, locale).text
+                            : `${formatHours(session.durationHours, locale)}${session.format === "group" ? ` · ${t("{count} students", { count: studentCount(session) })}` : ""}`}
+                          <span className={`st ${TONE_LABEL[tone].className}`}>{t(TONE_LABEL[tone].label)}</span>
+                        </>
+                      }
+                      className="with-time"
+                      onClick={() => ((session.rows || []).length ? setSheetSession(session) : onOpen(session))}
+                    />
+                    {editable(session) ? (
+                      <IconButton
+                        label={t("Edit class: {name}", { name: session.title })}
+                        icon={Pencil}
+                        onClick={() => onEdit(session)}
+                      />
+                    ) : null}
+                  </div>
                 );
               })}
             </div>
@@ -280,7 +291,7 @@ export function ClassCalendar({
             <div className="month-totals">
               <span className="overline">{formatMonthYear(month, locale).split(" ")[0]}</span>
               <div>
-                <span>{t("Classes completed")}</span>
+                <span>{t("Recorded classes")}</span>
                 <b>{totals.done}</b>
               </div>
               <div>

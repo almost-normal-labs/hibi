@@ -26,9 +26,9 @@ import { periodOf, startGroupBilling } from "../domain/monthlyBilling";
 import { todayDateOnly } from "../domain/dates";
 import { StudentDebts, useLostPaymentActions } from "./LostPayments";
 import { studentDebtRows } from "./lostPaymentsModel";
-import { formatPercent, formatShortDate, monthLong } from "../utils/displayFormat";
+import { formatShortDate, monthLong, nowTimeFor } from "../utils/displayFormat";
 import { normalizeSearchText } from "../utils/searchText";
-import { buildClassWorkspaceSessionsForRange } from "./classesWorkspaceModel";
+import { buildClassWorkspaceSessionsForRange, classMomentStatus } from "./classesWorkspaceModel";
 import { addDays } from "../domain/dates";
 import { archivedOnlyGroups, groupScheduleShort, studentGroupIdsOf } from "./groupLabels";
 import {
@@ -39,7 +39,6 @@ import {
   groupMonth,
   joinGroup,
   joiningOptions,
-  sortStudentsByAttention,
   studentMonths,
   studentRecentClasses,
 } from "./communityModel";
@@ -57,9 +56,8 @@ import {
 import "../i18n/screenTranslations.js";
 import "./community.css";
 
-const COMMUNITY_VIEWS = Object.freeze(["all", "students", "groups"]);
+const COMMUNITY_VIEWS = Object.freeze(["students", "groups"]);
 const VIEW_TABS = [
-  { value: "all", label: "All" },
   { value: "students", label: "Students" },
   { value: "groups", label: "Groups" },
 ];
@@ -120,9 +118,8 @@ function cloneGroup(group = EMPTY_GROUP) {
 
 function initialCommunityView(explicitView) {
   if (COMMUNITY_VIEWS.includes(explicitView)) return explicitView;
-  if (typeof window !== "undefined" && window.location.pathname.startsWith("/students")) return "students";
   if (typeof window !== "undefined" && window.location.pathname.startsWith("/groups")) return "groups";
-  return "all";
+  return "students";
 }
 
 const DISCARD = "Discard your unsaved community changes?";
@@ -272,9 +269,10 @@ export default function Community({
   const visibleInactive = state.students.filter((student) => student.status === "Inactive" && studentMatches(student));
   const visibleGroups = activeGroups.filter(groupMatches);
   const visibleArchivedGroups = archivedGroups.filter(groupMatches);
-  const sortedStudents = sortStudentsByAttention(visibleActive.map((student) => months.get(student.id)));
-  const pending = sortedStudents.filter((month) => month.flag.kind !== "ok");
-  const upToDate = sortedStudents.filter((month) => month.flag.kind === "ok");
+  // A directory: by name. What each one owes or missed is followed in Inicio and Seguimiento.
+  const listedStudents = [...visibleActive].sort((left, right) =>
+    String(left.fullName).localeCompare(String(right.fullName), locale),
+  );
 
   const selectedStudent =
     selected.type === "student" ? state.students.find((item) => item.id === selected.id) || null : null;
@@ -302,14 +300,14 @@ export default function Community({
       return;
     }
     if (view === "groups") choose(visibleGroups[0] ? "group" : "", visibleGroups[0]?.id || "");
-    else if (sortedStudents[0]) choose("student", sortedStudents[0].student.id);
+    else if (listedStudents[0]) choose("student", listedStudents[0].id);
     else if (visibleGroups[0]) choose("group", visibleGroups[0].id);
     else choose("", "");
   }, [
     compact,
     selectedGroup,
     selectedStudent,
-    sortedStudents,
+    listedStudents,
     view,
     visibleActive,
     visibleArchivedGroups,
@@ -438,7 +436,7 @@ export default function Community({
       changeView("students", { replace: true });
       select("student", intent.id);
     }
-    if (intent === "students" || intent === "groups" || intent === "all") changeView(intent, { replace: true });
+    if (intent === "students" || intent === "groups") changeView(intent, { replace: true });
     if (intent === "add-student") openStudentEditor();
     if (intent === "add-group") openGroupEditor();
     if (intent) clearIntent?.();
@@ -589,7 +587,13 @@ export default function Community({
       return saved;
     });
 
-  const nextFor = (group) => upcoming.find((session) => session.groupId === group.id) || null;
+  // Today's class stops being «next» once it is over; while it lasts it still is.
+  const now = nowTimeFor(asOf, todayDateOnly());
+  const nextFor = (group) =>
+    upcoming.find(
+      (session) =>
+        session.groupId === group.id && !["Pending", "Registered"].includes(classMomentStatus(session, asOf, now)),
+    ) || null;
   // A student's detail opens all of Seguimiento; a group's opens it on that group.
   const openTracking = (group = null) =>
     openPage?.("grades", { type: "open-tracking", tab: "attendance", ...(group ? { group: group.id } : {}) });
@@ -601,7 +605,7 @@ export default function Community({
   const contextFor = (student) => ({
     text:
       student.status === "Inactive"
-        ? `${student.code} · ${t("Inactive")}`
+        ? t("Inactive")
         : groupNamesOf(student, groupsById, t, { markArchived: true }) || t("Individual"),
     tone: "",
   });
@@ -717,162 +721,27 @@ export default function Community({
           </span>
         </button>
       ))}
-      {activeStudents
-        .filter((student) => student.isIndividual && studentMatches(student))
-        .map((student) => (
-          <button
-            type="button"
-            key={student.id}
-            className="link-button gi-individual"
-            onClick={() => select("student", student.id)}
-          >
-            {student.fullName} · {t("individual")} →
-          </button>
-        ))}
-    </>
-  );
-
-  const inActiveGroup = (student) =>
-    studentGroupIdsOf(student).some((id) => groupsById.get(id) && !isGroupArchived(groupsById.get(id)));
-  const inArchivedGroups = visibleActive.filter((student) => archivedOnlyGroups(student, groupsById).length);
-  const withoutGroup = visibleActive.filter(
-    (student) => !inActiveGroup(student) && !archivedOnlyGroups(student, groupsById).length,
-  );
-
-  const allList = (
-    <>
-      {visibleGroups.map((group) => {
-        const members = membersOf(group).filter(studentMatches);
-        const summary = groupSummaries.get(group.id);
-        return (
-          <div className="list-group" key={group.id} data-onboarding-group={group.id}>
-            <div className="gh has-badge">
-              <span className="gh-name">
-                <GroupBadge group={group} size="tiny" />
-                <span>
-                  <strong>{group.name}</strong>
-                  <span className="muted">
-                    {" "}
-                    · {members.length} · {formatPercent(summary.attendance, locale)}
-                  </span>
-                </span>
-              </span>
-              <button
-                type="button"
-                className="link-button"
-                aria-label={t("View group {name}", { name: group.name })}
-                onClick={() => select("group", group.id)}
-              >
-                {t("View group")}
-              </button>
-            </div>
-            {members.map((student) => {
-              const others = studentGroupIdsOf(student)
-                .filter((id) => id !== group.id)
-                .map((id) => groupsById.get(id)?.name)
-                .filter(Boolean);
-              const extra = others.length
-                ? t("also in {groups}", { groups: others.join(", ") })
-                : student.isIndividual
-                  ? t("also individual")
-                  : "";
-              return (
-                <StudentRow
-                  key={`${group.id}-${student.id}`}
-                  student={student}
-                  context={{ text: [student.code, extra].filter(Boolean).join(" · "), tone: "" }}
-                  selected={selected.type === "student" && selected.id === student.id}
-                  onSelect={(id) => select("student", id)}
-                />
-              );
-            })}
-          </div>
-        );
-      })}
-      {withoutGroup.length ? (
-        <div className="list-group">
-          <div className="gh">
-            <strong>{t("Individual and without a group")}</strong>
-          </div>
-          {withoutGroup.map((student) => (
-            <StudentRow
-              key={student.id}
-              student={student}
-              context={{ text: student.code, tone: "" }}
-              selected={selected.type === "student" && selected.id === student.id}
-              onSelect={(id) => select("student", id)}
-            />
-          ))}
-        </div>
-      ) : null}
-      {inArchivedGroups.length ? (
-        <div className="list-group">
-          <div className="gh">
-            <strong>{t("In archived groups")}</strong>
-            <span className="muted">{inArchivedGroups.length}</span>
-          </div>
-          {inArchivedGroups.map((student) => (
-            <StudentRow
-              key={student.id}
-              student={student}
-              context={{
-                text: [student.code, groupNamesOf(student, groupsById, t, { markArchived: true })]
-                  .filter(Boolean)
-                  .join(" · "),
-                tone: "",
-              }}
-              selected={selected.type === "student" && selected.id === student.id}
-              onSelect={(id) => select("student", id)}
-            />
-          ))}
-        </div>
-      ) : null}
     </>
   );
 
   const studentsList = (
-    <>
-      {pending.length ? (
-        <div className="list-group">
-          <div className="gh">
-            <strong>{t("With something pending")}</strong>
-            <span className="muted">{pending.length}</span>
-          </div>
-          {pending.map((month) => (
-            <StudentRow
-              key={month.student.id}
-              student={month.student}
-              context={contextFor(month.student)}
-              selected={selected.type === "student" && selected.id === month.student.id}
-              onSelect={(id) => select("student", id)}
-            />
-          ))}
-        </div>
-      ) : null}
-      {upToDate.length ? (
-        <div className="list-group">
-          <div className="gh">
-            <strong>{t("Up to date")}</strong>
-            <span className="muted">{upToDate.length}</span>
-          </div>
-          {upToDate.map((month) => (
-            <StudentRow
-              key={month.student.id}
-              student={month.student}
-              context={contextFor(month.student)}
-              selected={selected.type === "student" && selected.id === month.student.id}
-              onSelect={(id) => select("student", id)}
-            />
-          ))}
-        </div>
-      ) : null}
-    </>
+    <div className="list-group">
+      {listedStudents.map((student) => (
+        <StudentRow
+          key={student.id}
+          student={student}
+          context={contextFor(student)}
+          selected={selected.type === "student" && selected.id === student.id}
+          onSelect={(id) => select("student", id)}
+        />
+      ))}
+    </div>
   );
 
   const noResults =
-    (view === "groups"
+    view === "groups"
       ? !visibleGroups.length && !visibleArchivedGroups.length
-      : !visibleActive.length && !visibleInactive.length) && !(view === "all" && visibleGroups.length);
+      : !visibleActive.length && !visibleInactive.length;
 
   const detail = selectedStudent ? (
     <StudentDetail
@@ -912,6 +781,7 @@ export default function Community({
       onOpenNext={() => openNextClass(selectedGroup)}
       onOpenTracking={() => openTracking(selectedGroup)}
       onChangeBadge={(badge) => actions.setGroupBadge(selectedGroup.id, badge)}
+      actions={actions}
     />
   ) : (
     <section className="detail">
@@ -1196,50 +1066,18 @@ export default function Community({
         />
         {showStudents ? (
           <>
-            {pending.length ? (
-              <section>
-                <div className="sh">
-                  <h2>{t("With something pending")}</h2>
-                  <span>{pending.length}</span>
-                </div>
-                <div className="list-rows">
-                  {pending.map((month) => (
-                    <ListRow
-                      key={month.student.id}
-                      avatar={
-                        <StudentAvatar avatarId={month.student.avatarId} name={month.student.fullName} decorative />
-                      }
-                      name={month.student.fullName}
-                      context={contextFor(month.student).text}
-                      label={t("Open {name}", { name: month.student.fullName })}
-                      onClick={() => select("student", month.student.id)}
-                    />
-                  ))}
-                </div>
-              </section>
-            ) : null}
-            {upToDate.length ? (
-              <section>
-                <div className="sh">
-                  <h2>{t("Up to date")}</h2>
-                  <span>{upToDate.length}</span>
-                </div>
-                <div className="list-rows">
-                  {upToDate.map((month) => (
-                    <ListRow
-                      key={month.student.id}
-                      avatar={
-                        <StudentAvatar avatarId={month.student.avatarId} name={month.student.fullName} decorative />
-                      }
-                      name={month.student.fullName}
-                      context={contextFor(month.student).text}
-                      label={t("Open {name}", { name: month.student.fullName })}
-                      onClick={() => select("student", month.student.id)}
-                    />
-                  ))}
-                </div>
-              </section>
-            ) : null}
+            <div className="list-rows">
+              {listedStudents.map((student) => (
+                <ListRow
+                  key={student.id}
+                  avatar={<StudentAvatar avatarId={student.avatarId} name={student.fullName} decorative />}
+                  name={student.fullName}
+                  context={contextFor(student).text}
+                  label={t("Open {name}", { name: student.fullName })}
+                  onClick={() => select("student", student.id)}
+                />
+              ))}
+            </div>
             {archivedStudentsToggle}
           </>
         ) : (
@@ -1322,6 +1160,7 @@ export default function Community({
               onOpenStudent={(student) => setSheet({ type: "student", id: student.id })}
               onOpenTracking={() => openTracking(sheetGroup)}
               onChangeBadge={(badge) => actions.setGroupBadge(sheetGroup.id, badge)}
+              actions={actions}
             />
           ) : null}
         </BottomSheet>
@@ -1377,10 +1216,9 @@ export default function Community({
           className={`list ${view === "groups" ? "is-groups" : ""}`}
           aria-label={t(view === "groups" ? "Groups" : "Students")}
         >
-          {view === "groups" ? groupCards : view === "students" ? studentsList : allList}
+          {view === "groups" ? groupCards : studentsList}
           {noResults ? <p className="muted">{t("No matches.")}</p> : null}
           {view === "groups" ? archivedGroupsToggle : archivedStudentsToggle}
-          {view === "all" ? archivedGroupsToggle : null}
         </nav>
         {detail}
       </div>

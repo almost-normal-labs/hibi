@@ -13,7 +13,7 @@ const NAV = Object.freeze([
   { id: "community", label: "Community", icon: UsersRound },
   { id: "classes", label: "Classes", icon: CalendarDays },
   { id: "tracking", label: "Tracking", icon: BarChart3 },
-  { id: "settings", label: "Settings", mobileLabel: "Adjustments", icon: SettingsIcon },
+  { id: "settings", label: "Settings", icon: SettingsIcon },
 ]);
 // Step → [title, text]. Steps 2–4 happen in Classes, 5 back in Home, then Tracking and Community.
 const GUIDES = Object.freeze({

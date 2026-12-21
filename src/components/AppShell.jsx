@@ -12,7 +12,7 @@ export function AppShell({
   children,
   guidedNavigation = false,
 }) {
-  const { t: uiT, language } = useI18n();
+  const { t: uiT } = useI18n();
   const mainRef = useRef(null);
   const compact = useCompactViewport();
   const go = (event, page) => {
@@ -89,8 +89,6 @@ export function AppShell({
       >
         {navItems.map((item) => {
           const Icon = item.icon;
-          // The visible tab text is the accessible name, so «Ajustes» is also what screen readers announce.
-          const label = uiT(item.mobileLabel && language === "es" ? item.mobileLabel : item.label);
           return (
             <a
               key={item.id}
@@ -100,7 +98,7 @@ export function AppShell({
               aria-current={activePage === item.id ? "page" : undefined}
             >
               <Icon size={22} strokeWidth={1.8} aria-hidden="true" />
-              <span>{label}</span>
+              <span>{uiT(item.label)}</span>
             </a>
           );
         })}

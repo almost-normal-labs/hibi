@@ -1115,7 +1115,7 @@ export function useClassManager({ persistence } = {}) {
   );
 
   const saveProgress = useCallback(
-    ({ classRecords = [], gradeRecords = [], renewal = null } = {}) => {
+    async ({ classRecords = [], gradeRecords = [], renewal = null } = {}, notice = null) => {
       const current = stateRef.current;
       const classItems = classRecords.map((draft) =>
         applyGeneratedId(createClassLogRow, canonicalClassLog(draft, current)),
@@ -1141,16 +1141,22 @@ export function useClassManager({ persistence } = {}) {
         notify(error.errors[0].message, "error");
         return false;
       }
-      const studentCount = new Set(classItems.map((item) => item.studentId)).size;
-      return commit(
+      const saved = await commit(
         // A class another tab or device saved meanwhile is edited, never added a second time (domain/recordTwins.js).
         (latest) => ({
           ...withRenewal(latest, renewal),
           classLog: upsertManyById(latest.classLog, adoptStoredTwins("classLog", latest.classLog, classItems)),
           grades: upsertManyById(latest.grades, adoptStoredTwins("grades", latest.grades, gradeItems)),
         }),
-        `Progress saved for ${studentCount} student${studentCount === 1 ? "" : "s"}`,
       );
+      if (saved)
+        notify(
+          notice?.message ||
+            (classItems.every((item) => item.classStatus === "Cancelled") ? "Class cancelled" : "Class saved"),
+          "success",
+          notice?.action || null,
+        );
+      return saved;
     },
     [commit, notify],
   );

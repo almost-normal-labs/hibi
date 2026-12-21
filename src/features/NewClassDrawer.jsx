@@ -1,31 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { CalendarDays } from "lucide-react";
 import { useI18n } from "../i18n/index.jsx";
-import {
-  Button,
-  DatePicker,
-  Drawer,
-  DurationStepper,
-  Field,
-  GroupSelect,
-  MoneyInput,
-  RepeatPicker,
-  Segmented,
-  StudentSelect,
-  TimePicker,
-} from "../components/ui";
+import { Button, DatePicker, Drawer, DurationStepper, Field, RepeatPicker, Select, TimePicker } from "../components/ui";
 import { addDays, addMonths, startOfMonth, startOfWeek } from "../domain/dates";
-import { dayOfWeekForDate, resolveHourlyRate } from "../domain/schedule";
+import { dayOfWeekForDate } from "../domain/schedule";
 import { scheduleFieldsForRule } from "../domain/classRecurrence";
 import { nextRecurrenceDates, normalizeRecurrence, timeToMinutes, minutesToTime } from "../domain/pickerModels";
-import { roundMoney } from "../domain/money";
-import { formatMoney, formatTime, weekdayLong, weekdayShort, dayNumber } from "../utils/displayFormat";
+import { formatTime, weekdayLong, weekdayShort, dayNumber } from "../utils/displayFormat";
 import {
   buildClassWorkspaceSessionsForRange,
   duplicateRecurringSlots,
   groupRecurringSlots,
 } from "./classesWorkspaceModel";
-import { activeGroupMembers, groupMark, groupScheduleShort } from "./groupLabels";
+import { groupInitials } from "../domain/groupBadge";
+import { activeGroupMembers, groupScheduleShort } from "./groupLabels";
 
 const VIEW_START = 8 * 60;
 const VIEW_END = 21 * 60;
@@ -61,7 +49,6 @@ function initialDraft(asOfDate, state) {
     startTime: freeStartTime(state, asOfDate, minutes),
     minutes,
     rule: { kind: "weekly", interval: 1, days: [weekday], dailyMode: "all", monthlyMode: "dayOfMonth" },
-    rate: "",
   };
 }
 
@@ -115,7 +102,6 @@ export function NewClassDrawer({ open, onClose, state, asOfDate, actions, onEdit
   const group = groups.find((item) => item.id === draft.groupId) || null;
   const student = students.find((item) => item.id === draft.studentId) || null;
   const isGroup = draft.format === "group";
-  const members = group ? activeGroupMembers(state, group.id) : [];
   const recurring = draft.frequency === "recurring";
   const rule = normalizeRecurrence({ ...draft.rule, startDate: draft.startDate });
   const start = timeToMinutes(draft.startTime) ?? 600;
@@ -186,22 +172,12 @@ export function NewClassDrawer({ open, onClose, state, asOfDate, actions, onEdit
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clashes.length, draft.minutes, draft.startDate, start, weekStart]);
 
-  const baseRate = isGroup
-    ? (resolveHourlyRate(state, "", group) ?? 0)
-    : student
-      ? (resolveHourlyRate(state, student, "") ?? 0)
-      : 0;
-  const rateText = draft.rate === "" ? String(baseRate) : draft.rate;
-  const rate = Number(rateText) || 0;
-  const rateChanged = draft.rate !== "" && rate !== baseRate;
-  const perStudent = roundMoney((rate * draft.minutes) / 60);
   const ownerReady = isGroup ? Boolean(group) : Boolean(student);
   const valid =
     ownerReady &&
     draft.startDate &&
     draft.startTime &&
     draft.minutes > 0 &&
-    rate >= 0 &&
     (!recurring || rule.kind !== "weekly" || rule.days.length > 0) &&
     !duplicateSlots.length;
 
@@ -245,12 +221,6 @@ export function NewClassDrawer({ open, onClose, state, asOfDate, actions, onEdit
     if (!valid) return;
     setSaving(true);
     try {
-      if (rateChanged) {
-        const saved = isGroup
-          ? await actions.upsertGroup?.({ ...group, hourlyRate: rate })
-          : await actions.upsertStudent?.({ ...student, individualHourlyRate: rate });
-        if (!saved) return;
-      }
       const fields = recurring
         ? scheduleFieldsForRule(rule, draft.startDate)
         : { recurrence: "once", intervalWeeks: 1, daysOfWeek: [dayOfWeekForDate(draft.startDate)], repeatRule: null };
@@ -287,82 +257,51 @@ export function NewClassDrawer({ open, onClose, state, asOfDate, actions, onEdit
       }
     >
       <div className="class-form">
-        <div className="form-grid cols-2">
-          <Field label={t("Frequency")}>
-            <Segmented
-              tone="soft"
-              label={t("Class frequency")}
-              value={draft.frequency}
-              onChange={(frequency) => update({ frequency })}
-              items={[
-                { value: "once", label: "One-time" },
-                { value: "recurring", label: "Recurring" },
-              ]}
-            />
-          </Field>
-          <Field label={t("Format")}>
-            <Segmented
-              tone="soft"
-              label={t("Class format")}
-              value={draft.format}
-              onChange={(format) => update({ format, rate: "" })}
-              items={[
-                { value: "group", label: "Group", disabled: !groups.length },
-                { value: "individual", label: "Individual", disabled: !students.length },
-              ]}
-            />
-          </Field>
-        </div>
-        {isGroup ? (
-          <Field label={t("Group")} required>
-            <GroupSelect
-              value={draft.groupId}
-              onChange={(event) => update({ groupId: event.target.value, rate: "" })}
-              placeholder="Choose a group"
-              groups={groups.map((item) => {
-                const count = activeGroupMembers(state, item.id).length;
-                const schedule = groupScheduleShort(item, locale);
-                const itemRate = resolveHourlyRate(state, "", item) ?? 0;
-                return {
-                  id: item.id,
-                  name: item.name,
-                  mark: groupMark(item.name),
-                  meta: [
+        {/* One list: picking a group or a student already says which kind of class it is. */}
+        <Field label={t("Who is it with?")} required>
+          <Select
+            searchable
+            value={isGroup ? `group:${draft.groupId}` : `student:${draft.studentId}`}
+            placeholder="Choose a group or student"
+            onChange={(event) => {
+              const [format, ...id] = event.target.value.split(":");
+              update(
+                format === "group"
+                  ? { format: "group", groupId: id.join(":") }
+                  : { format: "individual", studentId: id.join(":") },
+              );
+            }}
+          >
+            {groups.map((item) => {
+              const count = activeGroupMembers(state, item.id).length;
+              return (
+                <option
+                  key={`group:${item.id}`}
+                  value={`group:${item.id}`}
+                  data-mark={groupInitials(item.name, locale)}
+                  data-meta={[
                     t(count === 1 ? "{count} student" : "{count} students", { count }),
-                    schedule,
-                    `${formatMoney(itemRate, locale)}/h`,
+                    groupScheduleShort(item, locale),
                   ]
                     .filter(Boolean)
-                    .join(" · "),
-                  detail: `${formatMoney(itemRate, locale)}/h`,
-                };
-              })}
-            />
-          </Field>
-        ) : (
-          <Field label={t("Student")} required>
-            <StudentSelect
-              value={draft.studentId}
-              onChange={(event) => update({ studentId: event.target.value, rate: "" })}
-              placeholder="Choose a student"
-              searchable
-              students={students.map((item) => {
-                const own = Number.isFinite(item.individualHourlyRate);
-                const names = (state.groups || [])
-                  .filter((groupItem) => (item.groupIds || []).includes(groupItem.id))
-                  .map((groupItem) => groupItem.name);
-                return {
-                  ...item,
-                  meta: own
-                    ? t("Own rate {amount}/h", { amount: formatMoney(item.individualHourlyRate, locale) })
-                    : [...names, item.isIndividual ? t("individual") : ""].filter(Boolean).join(" · ") ||
-                      t("General rate {amount}/h", { amount: formatMoney(state.settings?.hourlyRate || 0, locale) }),
-                  detail: own ? `${formatMoney(item.individualHourlyRate, locale)}/h` : "",
-                };
-              })}
-            />
-          </Field>
-        )}
+                    .join(" · ")}
+                >
+                  {item.name}
+                </option>
+              );
+            })}
+            {students.map((item) => (
+              <option
+                key={`student:${item.id}`}
+                value={`student:${item.id}`}
+                data-avatar-id={item.avatarId || "cat"}
+                data-meta={t("Individual class")}
+              >
+                {item.fullName}
+              </option>
+            ))}
+          </Select>
+        </Field>
         <div className="form-grid cols-2">
           <Field label={t(recurring ? "Starts" : "Date")} required>
             <DatePicker
@@ -404,8 +343,23 @@ export function NewClassDrawer({ open, onClose, state, asOfDate, actions, onEdit
               onChange={(minutes) => update({ minutes })}
             />
           </Field>
+          <Field label={t("Repeats")}>
+            <Select
+              value={recurring ? rule.kind : "no"}
+              onChange={(event) =>
+                event.target.value === "no"
+                  ? update({ frequency: "once" })
+                  : update({ frequency: "recurring", rule: { ...draft.rule, kind: event.target.value, interval: 1 } })
+              }
+            >
+              <option value="no">{t("No")}</option>
+              <option value="weekly">{t("Every week")}</option>
+              <option value="daily">{t("Every day")}</option>
+              <option value="monthly">{t("Every month")}</option>
+            </Select>
+          </Field>
           {recurring ? (
-            <Field label={t("Repeat")} required>
+            <Field label={t("Pattern")}>
               <RepeatPicker
                 startDate={draft.startDate}
                 value={{ ...draft.rule, startDate: draft.startDate }}
@@ -551,43 +505,6 @@ export function NewClassDrawer({ open, onClose, state, asOfDate, actions, onEdit
             </span>
           ) : null}
         </div>
-        <div className={`price-row ${isGroup ? "" : "is-two"}`}>
-          <Field label={t("Price per hour")}>
-            <MoneyInput
-              large
-              label={t("Price per hour")}
-              value={rateText}
-              suffix="/ h"
-              onChange={(value) => update({ rate: value })}
-            />
-          </Field>
-          <div className="price-figure">
-            <span className="field-label">{t("Per student")}</span>
-            <b>{formatMoney(perStudent, locale)}</b>
-          </div>
-          {isGroup ? (
-            <div className="price-figure">
-              <span className="field-label">{t("Per class · {count} students", { count: members.length })}</span>
-              <b>{formatMoney(perStudent * members.length, locale)}</b>
-            </div>
-          ) : null}
-        </div>
-        {rateChanged ? (
-          <p className="rate-change">
-            {isGroup
-              ? t("The rate of {name} will change (was {amount}).", {
-                  name: group?.name || "",
-                  amount: formatMoney(baseRate, locale),
-                })
-              : t("Own rate for {name} (was {amount}).", {
-                  name: student?.fullName?.split(" ")[0] || "",
-                  amount: formatMoney(baseRate, locale),
-                })}
-            <button type="button" className="link-button" onClick={() => update({ rate: "" })}>
-              {t("Restore")}
-            </button>
-          </p>
-        ) : null}
       </div>
     </Drawer>
   );

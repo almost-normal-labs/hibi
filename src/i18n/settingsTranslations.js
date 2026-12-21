@@ -1,7 +1,6 @@
 // Spanish copy for Configuración (docs/rediseno-v2).
 export const SETTINGS_TRANSLATIONS = Object.freeze({
   "Settings sections": "Secciones de configuración",
-  "Settings (short)": "Ajustes",
   "Class values": "Valores de clase",
   "Used when recording new classes and to calculate alerts and projections.":
     "Se usan al registrar clases nuevas y para calcular alertas y proyecciones.",
@@ -29,7 +28,6 @@ export const SETTINGS_TRANSLATIONS = Object.freeze({
   "{hours} · {rate} per hour · projection over {weeks} weeks":
     "{hours} · {rate} por hora · proyección a {weeks} semanas",
   "Guided setup in progress": "Configuración guiada a medias",
-  "Tour and guided setup": "Recorrido y configuración guiada",
   "sounds on": "sonidos activados",
   "sounds off": "sonidos desactivados",
   "Records and backups": "Registros y respaldos",

@@ -114,7 +114,7 @@ test("watches a day, practices a class, creates the first group and lands in Hom
   await page.reload();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.goto("/settings");
-  await page.getByRole("button", { name: /^Tutorial de bienvenida/ }).click();
+  await page.getByRole("button", { name: /^Interfaz/ }).click();
   await page.getByRole("button", { name: "Iniciar recorrido" }).click();
   await expect(tutorial.getByRole("heading", { level: 1, name: DAY_TITLES[0] })).toBeVisible();
   await tutorial.getByRole("button", { name: "Saltar" }).click();
@@ -137,7 +137,7 @@ test("a tutorial that cannot load keeps the app usable and offers a reload", asy
   await expect(page.locator(".hibi-shell")).toBeVisible();
   await prompt.getByRole("button", { name: "Ahora no" }).click();
   await expect(prompt).toHaveCount(0);
-  await page.getByRole("link", { name: "Configuración" }).first().click();
+  await page.getByRole("link", { name: "Ajustes" }).first().click();
   await expect(page).toHaveURL(/\/settings$/);
 });
 

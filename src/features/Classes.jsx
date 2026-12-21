@@ -1,7 +1,7 @@
 import { Renewals } from "./Renewals";
 import { paymentRows, undoRenewal } from "../domain/renewalPreview";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CalendarDays, CalendarX2, ChevronLeft, ChevronRight, Pencil, Plus, Save } from "lucide-react";
+import { CalendarDays, CalendarPlus, CalendarX2, ChevronLeft, ChevronRight, Pencil, Plus, Save, X } from "lucide-react";
 import { useI18n } from "../i18n/index.jsx";
 import {
   AttendanceChoice,
@@ -9,11 +9,11 @@ import {
   Button,
   EmptyState,
   Field,
+  IconButton,
   Input,
   PaymentChoice,
   SectionHeading,
   Segmented,
-  Switch,
   Tabs,
 } from "../components/ui";
 import { StudentAvatar } from "../components/StudentAvatar";
@@ -24,14 +24,7 @@ import { LostIconButton, useLostPaymentActions } from "./LostPayments";
 import { addDays, startOfWeek, todayDateOnly } from "../domain/dates";
 import { memoizeRecent } from "../domain/stateMemo";
 import { scheduledClassSupportsFutureScope } from "../domain";
-import {
-  deriveMonthlyCharges,
-  groupBillingFor,
-  isMonthlyGroup,
-  monthlyChargeForClass,
-  monthlyDueDate,
-  periodOf,
-} from "../domain/monthlyBilling";
+import { deriveMonthlyCharges, isMonthlyGroup, monthlyChargeForClass, periodOf } from "../domain/monthlyBilling";
 import { useHistoryBackedState } from "../hooks/useHistoryNavigation";
 import {
   createNavigationPass,
@@ -233,18 +226,19 @@ function WeekRail({
 function MonthlyPaymentCell({ charge, studentName, today, classDate, onMonthly, busy }) {
   const { t, locale } = useI18n();
   const month = capitalize(monthLong(`${charge.period}-01`, locale));
-  const until = formatShortDate(charge.coversTo, locale, { weekday: false });
   const undo =
     charge.lastPaidAt === today ? (
       <MonthlyFeeUndo charge={charge} date={today} onUndo={onMonthly.undo} busy={busy} />
     ) : null;
   if (charge.status === "paid") {
     return (
-      <span className="monthly-pay">
-        <span className="st st-ok">{t("{month} paid", { month })}</span>
-        <small>
-          {formatMoney(charge.amount, locale)} · {t("until {date}", { date: until })}
-        </small>
+      <span className="monthly-pay is-paid">
+        <span
+          className="paid-dot"
+          role="img"
+          aria-label={t("{month} paid", { month })}
+          title={t("{month} paid", { month })}
+        />
         {undo}
       </span>
     );
@@ -274,7 +268,14 @@ function MonthlyPaymentCell({ charge, studentName, today, classDate, onMonthly, 
       : charge.status === "overdue"
         ? t("Overdue since {date}", { date: formatShortDate(charge.dueDate, locale, { weekday: false }) })
         : t("Due {date}", { date: formatShortDate(charge.dueDate, locale) });
-  // Paying ahead is done in Seguimiento: the class offers the payment from its due date on.
+  // Paying ahead is done in Seguimiento: the class offers the payment from its due date on, and until then
+  // the fee is only a quiet line.
+  if (charge.dueDate > today && !charge.partial)
+    return (
+      <span className="monthly-pay">
+        <small>{`${month} · ${due}`}</small>
+      </span>
+    );
   const payable = charge.dueDate <= today;
   return (
     <span className="monthly-pay">
@@ -348,7 +349,7 @@ function RosterRow({
   } else if (attendance === "A") {
     payment = <span className="roster-muted">{t("— absent · not charged")}</span>;
   } else payment = <span className="roster-muted">—</span>;
-  let grade;
+  let grade = null;
   if (assessmentOn && attendance === "P") {
     grade = (
       <>
@@ -365,7 +366,7 @@ function RosterRow({
         </span>
       </>
     );
-  } else grade = <span className="roster-muted">{attendance === "A" && assessmentOn ? t("— absent") : "—"}</span>;
+  } else if (assessmentOn) grade = <span className="roster-muted">{attendance === "A" ? t("— absent") : "—"}</span>;
   const empty = (node) => (!monthlyCharge && attendance !== "P" ? "is-empty" : node ? "" : "is-empty");
   return (
     <div className={`roster-row ${spotlit}`.trim()} role="row">
@@ -386,9 +387,11 @@ function RosterRow({
       <span role="cell" data-cell="payment" className={empty(payment)}>
         {payment}
       </span>
-      <span role="cell" data-cell="grade" className={assessmentOn && attendance === "P" ? "" : "is-empty"}>
-        {grade}
-      </span>
+      {assessmentOn ? (
+        <span role="cell" data-cell="grade" className={attendance === "P" ? "" : "is-empty"}>
+          {grade}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -607,6 +610,9 @@ export default function Classes({
     setRemoteUpdate(null);
   };
 
+  // Read when the notice is tapped: by then this screen may hold another draft, or be gone.
+  const openFollowingRef = useRef(null);
+
   const setEntry = (studentId, patch) =>
     setEntries((current) => ({ ...current, [studentId]: { ...current[studentId], ...patch } }));
 
@@ -696,8 +702,24 @@ export default function Classes({
       : [];
     setSaving(true);
     try {
-      if (await actions.saveProgress({ classRecords, gradeRecords, ...(renewal ? { renewal } : {}) })) {
+      const following = selectPrimaryClassSession(
+        sessions.filter((session) => session.key !== activeSession.key),
+        currentDate,
+        currentTime,
+      );
+      const notice = {
+        message:
+          classStatus === "Cancelled"
+            ? t("Class cancelled")
+            : t(roster.length === 1 ? "Class saved · {count} student" : "Class saved · {count} students", {
+                count: roster.length,
+              }),
+        ...(following ? { action: { label: "Next class", run: () => openFollowingRef.current?.(following) } } : {}),
+      };
+      if (await actions.saveProgress({ classRecords, gradeRecords, ...(renewal ? { renewal } : {}) }, notice)) {
         baselineRef.current = { entries, assessmentOn, assessment, maximum };
+        // Stay on the class just saved, however it was opened; the notice offers the next one.
+        setSelectedKey(activeSession.key);
         playHibiSound(classStatus === "Completed" ? "success" : "selection");
         return true;
       }
@@ -714,9 +736,9 @@ export default function Classes({
     if (!activeSession) return;
     const accepted = await confirm({
       kicker: activeSession.title,
-      title: t("Mark this class as cancelled?"),
-      description: t("Existing payments will be preserved."),
-      confirmLabel: t("Mark cancelled"),
+      title: t("Class didn't happen?"),
+      description: t("It is marked as cancelled. Payments already recorded are kept."),
+      confirmLabel: t("Cancel class"),
       cancelLabel: t("Keep class"),
       tone: "danger",
     });
@@ -791,6 +813,13 @@ export default function Classes({
     [askDiscard, changeTab, dirty, focusSession],
   );
 
+  useEffect(() => {
+    openFollowingRef.current = openFromOtherTab;
+    return () => {
+      openFollowingRef.current = (session) => openPage?.("classes", { type: "open-class", sessionKey: session.key });
+    };
+  }, [openFromOtherTab, openPage]);
+
   const summary = activeSession
     ? classDraftSummary(
         state,
@@ -807,7 +836,6 @@ export default function Classes({
         lostRows,
       )
     : null;
-  const billing = groupBillingFor(activeGroup, periodOf(activeSession?.classDate));
   const monthlyActive = Boolean(
     activeGroup && activeSession && isMonthlyGroup(activeGroup, periodOf(activeSession.classDate)),
   );
@@ -815,21 +843,17 @@ export default function Classes({
     () => (monthlyActive ? paymentRows(state, activeGroup, roster, activeSession.classDate, currentDate) : []),
     [monthlyActive, state, activeGroup, roster, activeSession, currentDate],
   );
-  const monthlyDue = monthlyActive ? monthlyDueDate(state, activeGroup, periodOf(activeSession.classDate)) : "";
-  const ordinal =
-    billing?.due?.type === "nthClass"
-      ? t(billing.due.nth === "last" ? "last class" : "class {nth}", { nth: billing.due.nth })
-      : "";
-  const monthlyBadge =
-    monthlyActive && activeGroup.renewals?.some((event) => !event.reverted)
-      ? `${t("Monthly")} · ${formatMoney(billing.monthlyFee, locale)}`
-      : monthlyActive
-        ? `${t("Monthly")} · ${formatMoney(billing.monthlyFee, locale)} · ${
-            monthlyDue === activeSession.classDate
-              ? t("due today")
-              : t("due {date}", { date: formatShortDate(monthlyDue, locale, { weekday: false }) })
-          }${ordinal ? ` (${ordinal})` : ""}`
-        : "";
+  // A cancelled class of a monthly group whose makeup has no date yet.
+  const makeupEvent =
+    (activeSession?.statusLabel === "Cancelled" &&
+      activeGroup?.renewals?.find(
+        (event) =>
+          event.session === activeSession.key &&
+          !event.manual &&
+          !event.restored &&
+          !(state.classSchedules || []).some((schedule) => schedule.id === event.scheduleId),
+      )) ||
+    null;
   const relative = activeSession ? relativeDay(activeSession.classDate, currentDate) : null;
   const metaDate = activeSession
     ? `${relative ? `${t(relative.key)}, ` : ""}${formatShortDate(activeSession.classDate, locale)}`
@@ -862,6 +886,32 @@ export default function Classes({
       onSelect={selectSession}
     />
   );
+
+  // «Editar clase», «+ Tarea», «Cancelar» and «Programar reposición»: the same buttons on every screen size.
+  const classActions = activeSession ? (
+    <>
+      {canEditActiveSession ? (
+        <Button variant="ghost" icon={Pencil} onClick={() => setEditingSession(activeSession)}>
+          {t(compact ? "Edit" : "Edit class")}
+        </Button>
+      ) : null}
+      {assessmentOn || !roster.length ? null : (
+        <Button variant="ghost" icon={Plus} onClick={() => setAssessmentOn(true)}>
+          {t("Assignment")}
+        </Button>
+      )}
+      {!compact && activeSession.statusLabel !== "Cancelled" ? (
+        <Button variant="ghost" className="muted-ghost" icon={CalendarX2} onClick={cancelSession} disabled={saving}>
+          {t("Class didn't happen")}
+        </Button>
+      ) : null}
+      {makeupEvent ? (
+        <Button variant="ghost" icon={CalendarPlus} onClick={() => setRenew("makeup")}>
+          {t("Schedule makeup")}
+        </Button>
+      ) : null}
+    </>
+  ) : null;
 
   const taskFields = (
     <>
@@ -901,7 +951,7 @@ export default function Classes({
         onChange={(value) => changeTab(value)}
         label={t("Class views")}
         items={[
-          { value: "next", label: "Next" },
+          { value: "next", label: "Next (class)" },
           { value: "calendar", label: "Calendar" },
           { value: "history", label: "History" },
         ]}
@@ -946,8 +996,8 @@ export default function Classes({
                   {formatTimeRange(activeSession.startTime, activeSession.durationHours, locale)} ·{" "}
                   {t(roster.length === 1 ? "{count} student" : "{count} students", { count: roster.length })}
                 </small>
-                {monthlyBadge ? <span className="monthly-badge">{monthlyBadge}</span> : null}
               </button>
+              {compact ? <div className="current-actions">{classActions}</div> : null}
               <div className={`register-head ${spotlit("class", activeSession.key)}`.trim()}>
                 <div>
                   <span className="register-meta">
@@ -956,33 +1006,13 @@ export default function Classes({
                     {activeStatus !== "Scheduled" ? (
                       <span className={`st ${look.className}`}>{t(look.label)}</span>
                     ) : null}
-                    {monthlyBadge ? <span className="monthly-badge">{monthlyBadge}</span> : null}
                   </span>
                   <h2 id="register-title">{activeSession.title}</h2>
                 </div>
                 {/* Class-level actions live up here, away from «Guardar clase», so a mis-tap cannot cancel a class. */}
-                {canEditActiveSession || activeSession.statusLabel !== "Cancelled" ? (
-                  <div className="register-head-actions">
-                    {canEditActiveSession ? (
-                      <Button variant="ghost" icon={Pencil} onClick={() => setEditingSession(activeSession)}>
-                        {t("Edit class")}
-                      </Button>
-                    ) : null}
-                    {!compact && activeSession.statusLabel !== "Cancelled" ? (
-                      <Button
-                        variant="ghost"
-                        className="muted-ghost"
-                        icon={CalendarX2}
-                        onClick={cancelSession}
-                        disabled={saving}
-                      >
-                        {t("Mark cancelled")}
-                      </Button>
-                    ) : null}
-                  </div>
-                ) : null}
+                {compact ? null : <div className="register-head-actions">{classActions}</div>}
               </div>
-              {targets.length > 0 && (
+              {activeGroup && (targets.length > 0 || makeupEvent) ? (
                 <Renewals
                   key={activeSession.key}
                   group={activeGroup}
@@ -992,43 +1022,16 @@ export default function Classes({
                   today={currentDate}
                   page={renew}
                   open={setRenew}
+                  event={makeupEvent}
+                  home=""
                   actions={actions}
                   save={(change) => saveSession("Cancelled", change)}
                 />
-              )}
-              <div className="task-row">
-                <Field label={t("Record assignment?")}>
-                  <Segmented
-                    value={assessmentOn}
-                    onChange={setAssessmentOn}
-                    label={t("Record assignment")}
-                    items={[
-                      { value: true, label: "Yes" },
-                      { value: false, label: "No" },
-                    ]}
-                  />
-                </Field>
-                {assessmentOn ? taskFields : null}
-              </div>
-              <div className="task-switch-row-wrap">
-                <div className="task-switch-row">
-                  <span>
-                    <b>{t("Assignment")}</b>
-                    <small>
-                      {assessmentOn
-                        ? assessment
-                          ? t("{name} · out of {max}", { name: assessment, max: maximum })
-                          : t("Name it below")
-                        : t("This class has no assignment")}
-                    </small>
-                  </span>
-                  <Switch label={t("Record assignment")} checked={assessmentOn} onChange={setAssessmentOn} />
-                </div>
-                {assessmentOn && compact ? <div className="task-fields-mobile">{taskFields}</div> : null}
-              </div>
-              {compact ? (
-                <div className="roster-section-head">
-                  <h2>{t("Students")}</h2>
+              ) : null}
+              {assessmentOn ? (
+                <div className="task-row">
+                  {taskFields}
+                  <IconButton label={t("Remove assignment")} icon={X} onClick={() => setAssessmentOn(false)} />
                 </div>
               ) : null}
               {!roster.length ? (
@@ -1044,14 +1047,16 @@ export default function Classes({
                   aria-label={t("Class student roster")}
                   tabIndex={0}
                 >
-                  <div className="roster-grid" role="table" aria-label={t("Class student roster")}>
+                  <div
+                    className={`roster-grid ${assessmentOn ? "has-grade" : ""}`.trim()}
+                    role="table"
+                    aria-label={t("Class student roster")}
+                  >
                     <div className="roster-head" role="row">
                       <span role="columnheader">{t("Student")}</span>
                       <span role="columnheader">{t("Attendance")}</span>
-                      <span role="columnheader">
-                        {t(monthlyActive ? "Payment · monthly fee or class" : "Payment for this class")}
-                      </span>
-                      <span role="columnheader">{t("Grade")}</span>
+                      <span role="columnheader">{t("Payment")}</span>
+                      {assessmentOn ? <span role="columnheader">{t("Grade")}</span> : null}
                     </div>
                     {roster.map((student) => (
                       <RosterRow
@@ -1115,9 +1120,8 @@ export default function Classes({
               </div>
               {compact && activeSession.statusLabel !== "Cancelled" ? (
                 <div className="register-cancel-row">
-                  <span>{t("Class didn't happen?")}</span>
                   <button type="button" className="link-button" onClick={cancelSession} disabled={saving}>
-                    {t("Mark cancelled")}
+                    {t("Class didn't happen")}
                   </button>
                 </div>
               ) : null}

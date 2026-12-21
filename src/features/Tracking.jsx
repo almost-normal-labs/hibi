@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, Download, X } from "lucide-react";
+import { Download, X } from "lucide-react";
 import { useI18n } from "../i18n/index.jsx";
 import {
   BottomSheet,
@@ -16,17 +16,11 @@ import {
 } from "../components/ui";
 import { StudentAvatar } from "../components/StudentAvatar";
 import { useSpotlight } from "../components/useSpotlight";
-import { MonthlyFeeUndo } from "./MonthlyFeePay";
+import { CollectList } from "./CollectList";
 import { CollectSheet } from "./CollectSheet";
 import { TrackingStudentSheet } from "./TrackingStudentSheet";
-import {
-  LostIconButton,
-  LostPaymentsPanel,
-  StaleDebtsPanel,
-  StudentDebts,
-  useLostPaymentActions,
-} from "./LostPayments";
-import { chargeDebt, studentDebtRows } from "./lostPaymentsModel";
+import { LostPaymentsPanel, StaleDebtsPanel, StudentDebts, useLostPaymentActions } from "./LostPayments";
+import { studentDebtRows } from "./lostPaymentsModel";
 import { ArchivedGroupsScope } from "../components/ArchivedGroupsScope";
 import { useCompactViewport } from "../components/OverlayContext";
 import { useHistoryBackedState } from "../hooks/useHistoryNavigation";
@@ -59,7 +53,7 @@ import {
 } from "./HomeMetrics";
 import { groupNamesOf } from "./CommunityStudent";
 import {
-  monthlyBlocks,
+  collectCharges,
   trackingKpis,
   trackingMetric,
   trackingRange,
@@ -77,10 +71,6 @@ const TAB_ITEMS = [
   { value: "attendance", label: "Attendance" },
   { value: "grades", label: "Grades" },
   { value: "payments", label: "Payments" },
-];
-const MODE_ITEMS = [
-  { value: "summary", label: "Summary" },
-  { value: "breakdown", label: "Breakdown" },
 ];
 const TAB_VALUES = TAB_ITEMS.map((item) => item.value);
 /** Each tab's metric in the shared chart views. */
@@ -130,178 +120,6 @@ function paymentWord(record, t) {
   if (record.payment === "pending") return { tone: "st-pend", text: t("Pending") };
   if (record.payment === "covered") return { tone: "st-prog", text: t("Monthly fee") };
   return { tone: "", text: "—" };
-}
-
-/** One monthly group under «Mensualidades · octubre»: a line with fee, due date and progress, then dense rows. */
-function MonthlyBlock({ block, asOf, editable, onCollect, onUndo, onRecover, busy, spotlit }) {
-  const { t, locale } = useI18n();
-  const month = monthLong(`${block.period}-01`, locale);
-  const due = block.billing?.due;
-  const dueText =
-    due?.type === "nthClass"
-      ? t("due at class {nth} of the month", { nth: due.nth === "last" ? t("last (class)") : `${due.nth}.ª` })
-      : t("due on day {day}", { day: due?.day ?? "" });
-  const pct = block.expectedAmount ? Math.round((block.paidAmount / block.expectedAmount) * 100) : 0;
-  const fee = t("{amount} a month", { amount: formatMoney(block.billing?.monthlyFee || 0, locale) });
-  const dueOn =
-    block.dueDate === asOf ? ` (${t("today")})` : block.dueDate ? ` (${formatShortDate(block.dueDate, locale)})` : "";
-  return (
-    <section className="mens" aria-label={t("Monthly fees · {month} · {group}", { month, group: block.group.name })}>
-      <div className="mhd">
-        <h3>{block.group.name}</h3>
-        <p>{`${fee} · ${dueText}${dueOn}`}</p>
-        {block.expectedAmount > 0 ? (
-          <span className="mhd-sum">
-            {block.total > 0 ? <b>{t("{paid} of {total}", { paid: block.paidCount, total: block.total })}</b> : null}
-            <span>
-              {t("paid · {amount} of {expected}", {
-                amount: formatMoney(block.paidAmount, locale),
-                expected: formatMoney(block.expectedAmount, locale),
-              })}
-            </span>
-          </span>
-        ) : null}
-        <div
-          className="pbar"
-          role="progressbar"
-          aria-label={t("Monthly fees paid")}
-          aria-valuenow={pct}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        >
-          <i style={{ width: `${pct}%` }} />
-        </div>
-        {block.perClass.length ? (
-          <small>
-            {t(
-              block.perClass.length === 1
-                ? "{names} pays per class in this group."
-                : "{names} pay per class in this group.",
-              {
-                names: shortNames(
-                  block.perClass.map((student) => student.fullName),
-                  locale,
-                ),
-              },
-            )}
-          </small>
-        ) : null}
-      </div>
-      <div className="mlist">
-        {block.rows.map(({ charge, student }) => {
-          const paid = charge.status === "paid";
-          const lost = charge.status === "lost";
-          const paidToday = editable && charge.lastPaidAt === asOf;
-          const until = formatShortDate(charge.coversTo, locale, { weekday: false });
-          const sub = lost
-            ? t("Lost (fee)")
-            : paid
-              ? paidToday
-                ? t("Paid today · until {date}", { date: until })
-                : `${charge.adjusted ? `${t("Own fee")} · ` : ""}${t("Up to date until {date}", { date: until })}`
-              : charge.partial
-                ? t("Paid {paid} · {left} left", {
-                    paid: formatMoney(charge.paid, locale),
-                    left: formatMoney(charge.balance, locale),
-                  })
-                : charge.status === "waived"
-                  ? t("Free this month")
-                  : charge.status === "overdue"
-                    ? t("Overdue · {date}", { date: formatShortDate(charge.dueDate, locale, { weekday: false }) })
-                    : charge.dueDate === block.dueDate
-                      ? ""
-                      : charge.dueDate === asOf
-                        ? t("Due today")
-                        : t("Due {date}", { date: formatShortDate(charge.dueDate, locale) });
-          const undo = paidToday ? (
-            <MonthlyFeeUndo charge={charge} date={asOf} onUndo={onUndo} busy={busy} buttonClassName="mlk" />
-          ) : null;
-          return (
-            <div className={`mrow ${spotlit("fees", `${charge.studentId}:${charge.groupId}`)}`.trim()} key={charge.id}>
-              <StudentAvatar avatarId={student.avatarId} name={student.fullName} size="small" decorative />
-              <span className="nm">
-                <strong title={student.fullName}>{student.fullName}</strong>
-                {/* The group line already says when the fee is due; a row only speaks up when it differs. */}
-                {sub ? (
-                  <small
-                    className={
-                      [charge.status === "overdue" ? "text-bad" : "", charge.partial && undo ? "has-undo" : ""]
-                        .filter(Boolean)
-                        .join(" ") || undefined
-                    }
-                  >
-                    {sub}
-                    {charge.partial && undo ? <> · {undo}</> : null}
-                  </small>
-                ) : null}
-              </span>
-              {paid ? (
-                <>
-                  <span className="mamt">{formatMoney(charge.amount, locale)}</span>
-                  <span className="mok">
-                    <span className="st st-ok">{t("Paid (fee)")}</span>
-                    {undo}
-                  </span>
-                </>
-              ) : charge.status === "waived" ? null : lost ? (
-                <>
-                  <s className="mamt">{formatMoney(charge.balance, locale)}</s>
-                  <LostIconButton
-                    recover
-                    name={`${month}, ${student.fullName}`}
-                    disabled={busy}
-                    onClick={() => onRecover(charge.studentId, chargeDebt(charge))}
-                  />
-                </>
-              ) : !editable ? (
-                <span className="mamt">{formatMoney(charge.balance, locale)}</span>
-              ) : (
-                // «Cobrar» opens every debt of the student, this month checked with the rest.
-                <span className="fee-pay">
-                  <span className="mamt">{formatMoney(charge.balance, locale)}</span>
-                  <button
-                    type="button"
-                    className="mbtn"
-                    aria-label={`${t("Collect")}: ${student.fullName}`}
-                    disabled={busy}
-                    onClick={() => onCollect({ student, chargeId: charge.id })}
-                  >
-                    {t("Collect")}
-                  </button>
-                </span>
-              )}
-            </div>
-          );
-        })}
-      </div>
-    </section>
-  );
-}
-
-/** «Mensualidades · octubre» below the charts: one card holding every monthly group. */
-function MonthlyFees({ blocks, asOf, editable, onCollect, onUndo, onRecover, busy, spotlit = (_kind, _id) => "" }) {
-  const { t, locale } = useI18n();
-  if (!blocks.length) return null;
-  return (
-    <div className="tracking-fees">
-      <h2 className="overline">
-        {t("Monthly fees · {month}", { month: monthLong(`${blocks[0].period}-01`, locale) })}
-      </h2>
-      {blocks.map((block) => (
-        <MonthlyBlock
-          key={block.group.id}
-          block={block}
-          asOf={asOf}
-          editable={editable}
-          onCollect={onCollect}
-          onUndo={onUndo}
-          onRecover={onRecover}
-          busy={busy}
-          spotlit={spotlit}
-        />
-      ))}
-    </div>
-  );
 }
 
 /** Rows of a student's history inside the range. */
@@ -447,6 +265,8 @@ export default function Tracking({
       setChip("all");
       setSelected(null);
       setFocus(false);
+      setMode("summary");
+      setAllDebtors(true);
       light(intent.spotlight);
     }
     clearIntent?.();
@@ -463,8 +283,8 @@ export default function Tracking({
     [derived, range, scope, state, students],
   );
   const metric = useMemo(() => trackingMetric(state, derived, range, scope, tab), [derived, range, scope, state, tab]);
-  const blocks = useMemo(
-    () => (tab === "payments" ? monthlyBlocks(state, asOf, scope) : []),
+  const charges = useMemo(
+    () => (tab === "payments" ? collectCharges(state, asOf, scope) : new Map()),
     [asOf, scope, state, tab],
   );
   const lostActions = useLostPaymentActions(actions);
@@ -475,8 +295,10 @@ export default function Tracking({
     () => (tab === "payments" && studentId ? studentDebtRows(state, derived, { studentId, asOf, scope }) : []),
     [asOf, derived, scope, state, studentId, tab],
   );
-  // «Cobrar» from a row of «Mensualidades»: that student's debts in this scope, with the row's own fee
+  // «Cobrar» from a row of «Por cobrar»: that student's debts in this scope, with this month's fee
   // even before it is due (paying early stays possible here).
+  // «Por cobrar» shows its first rows; an alert that names someone further down opens it whole.
+  const [allDebtors, setAllDebtors] = useState(false);
   const [collectFor, setCollectFor] = useState(/** @type {any} */ (null));
   const collectRows = useMemo(
     () =>
@@ -500,10 +322,6 @@ export default function Tracking({
       lostActions={lostActions}
       busy={busy}
     />
-  );
-  // On a phone the fees still owed this month come before the list of students.
-  const feesPending = blocks.some((block) =>
-    block.rows.some(({ charge }) => ["pending", "overdue"].includes(charge.status)),
   );
   const stale = useMemo(
     () =>
@@ -606,6 +424,7 @@ export default function Tracking({
           meta: "",
         }
       : { value: "custom", label: t("Custom range…"), short: t("Range…"), meta: "" },
+    { value: "date", label: t("Up to another day…"), short: t("Up to another day…"), meta: "" },
   ];
   const openRange = () => {
     setRangeDraft({ start: range.start || asOf, end: asOf });
@@ -613,6 +432,10 @@ export default function Tracking({
   };
   const choosePeriod = (value) => {
     if (value === "custom") return openRange();
+    if (value === "date") {
+      setDateDraft(asOf);
+      return setDateOpen(true);
+    }
     setPeriod(value);
     reset();
   };
@@ -721,8 +544,6 @@ export default function Tracking({
       setBusy(false);
     }
   };
-  const payMonthly = (charge, amount) =>
-    changeMonthly({ studentId: charge.studentId, groupId: charge.groupId, period: charge.period, amount, paid: true });
   const undoMonthly = (charge) =>
     changeMonthly({
       studentId: charge.studentId,
@@ -731,18 +552,20 @@ export default function Tracking({
       paid: false,
       paymentId: charge.paymentId,
     });
-  const monthlyFees = (
-    <MonthlyFees
-      blocks={blocks}
-      asOf={asOf}
-      editable={canLose}
-      onCollect={setCollectFor}
-      onUndo={undoMonthly}
-      onRecover={lostActions.recover}
-      busy={busy || lostActions.busy}
-      spotlit={spotlit}
-    />
-  );
+  const collectListProps = {
+    rows: students,
+    charges,
+    owed: kpis.payments.owed,
+    asOf,
+    editable: canLose,
+    showAll: allDebtors,
+    onShowAll: () => setAllDebtors(true),
+    onCollect: setCollectFor,
+    onUndo: undoMonthly,
+    onRecover: lostActions.recover,
+    busy: busy || lostActions.busy,
+    spotlit,
+  };
 
   const exportVisible = () => {
     const rows =
@@ -844,6 +667,9 @@ export default function Tracking({
         ? "text-data"
         : paymentsDeltaTone;
 
+  // On a phone the debtors' list is not narrowed: a mark that names students lists them under the chart.
+  const pickedStudents = Boolean(focus && viewDetail?.studentIds);
+
   const chartTitle = plot
     ? t(tab === "grades" ? "Average by assignment" : "Collections by payment date")
     : chartViewTitle(view, viewContext);
@@ -858,7 +684,7 @@ export default function Tracking({
           ? "Students · lowest attendance first"
           : tab === "grades"
             ? "Students · what is pending first"
-            : "Students · what is owed first",
+            : "Students",
       );
 
   const pickPoint = (value) => {
@@ -937,6 +763,53 @@ export default function Tracking({
     </Drawer>
   );
 
+  // A report of an earlier day says so under the controls, with its way back to today.
+  const dateNote =
+    reportDate && period !== "custom" ? (
+      <p className="notice tracking-date-note">
+        {t("Showing figures up to {date}.", { date: formatDayMonth(reportDate, locale) })}{" "}
+        <button type="button" className="link-button" onClick={() => setReportDate("")}>
+          {t("Back to today")}
+        </button>
+      </p>
+    ) : null;
+  const dateDrawer = (
+    <Drawer
+      open={dateOpen}
+      onClose={() => setDateOpen(false)}
+      title={t("Report date")}
+      description={t("See the figures as they were on another day. Saved records do not change.")}
+      size="compact"
+      footer={
+        <>
+          <Button
+            onClick={() => {
+              setReportDate("");
+              setDateOpen(false);
+              reset();
+            }}
+          >
+            {t("Use today")}
+          </Button>
+          <Button
+            variant="primary"
+            onClick={() => {
+              setReportDate(dateDraft && dateDraft !== liveDate ? dateDraft : "");
+              setDateOpen(false);
+              reset();
+            }}
+          >
+            {t("Apply")}
+          </Button>
+        </>
+      }
+    >
+      <Field label={t("Report date")}>
+        <Input type="date" value={dateDraft} max={liveDate} onChange={(event) => setDateDraft(event.target.value)} />
+      </Field>
+    </Drawer>
+  );
+
   if (compact) {
     const mobileChips =
       tab === "attendance"
@@ -955,17 +828,11 @@ export default function Tracking({
               { value: "low", label: t("Low grades"), count: kpis.grades.low.length },
               { value: "ungraded", label: t("Ungraded"), count: kpis.grades.ungraded.length },
             ]
-          : [
-              { value: "all", label: t("All"), count: students.length },
-              { value: "overdue", label: t("Overdue"), count: kpis.payments.overdueStudents.length },
-              { value: "pending", label: t("Pending"), count: kpis.payments.pendingStudents.length },
-            ];
+          : null;
     const chipSets = {
       low: tab === "attendance" ? kpis.attendance.low : kpis.grades.low,
       absences: kpis.attendance.withAbsences,
       ungraded: kpis.grades.ungraded,
-      overdue: kpis.payments.overdueStudents,
-      pending: kpis.payments.pendingStudents,
     };
     const mobileList = chip !== "all" && chipSets[chip] ? list.filter((row) => chipSets[chip].includes(row)) : list;
     const bars = !plot ? [] : tab === "payments" ? metric.points : metric.points.filter((item) => item.kind === "reg");
@@ -1000,7 +867,7 @@ export default function Tracking({
               value: formatMoney(kpis.payments.collected, locale),
               delta: headlineNote,
               deltaTone: headlineTone,
-              line: `${t("To collect {amount}", { amount: formatMoney(kpis.payments.owed, locale) })} · ${owedNote}`,
+              line: owedNote,
             };
     const sheetPoint = sheet?.type === "point" ? metric.points[sheet.index] : null;
     const sheetStudent = sheet?.type === "student" ? students.find((row) => row.student.id === sheet.id) : null;
@@ -1009,11 +876,6 @@ export default function Tracking({
         <div className="tracking-head">
           <div>
             <h1>{t("Tracking")}</h1>
-            {reportDate && period !== "custom" ? (
-              <span className="overline">
-                {t("Report date: {date}", { date: formatShortDate(reportDate, locale) })}
-              </span>
-            ) : null}
           </div>
           <Select
             small
@@ -1040,10 +902,11 @@ export default function Tracking({
           {groupSelect}
           {scopeNode}
         </div>
+        {dateNote}
         <div className="tracking-hero">
           <b>{hero.value}</b>
           {hero.delta ? <span className={hero.deltaTone}>{hero.delta}</span> : null}
-          <small>{hero.line}</small>
+          {hero.line ? <small>{hero.line}</small> : null}
           {tab === "payments" && (kpis.payments.lost > 0 || stale.total > 0) ? (
             <div className="tracking-hero-links">
               {kpis.payments.lost > 0 ? (
@@ -1059,6 +922,16 @@ export default function Tracking({
             </div>
           ) : null}
         </div>
+        {tab === "payments" ? (
+          <section className="owe-list" aria-labelledby="tracking-collect-title">
+            <CollectList
+              {...collectListProps}
+              id="tracking-collect-title"
+              limit={5}
+              onOpen={(id) => setSheet({ type: "student", id })}
+            />
+          </section>
+        ) : null}
         <ChartViewPicker
           metric={TAB_METRIC[tab]}
           value={view}
@@ -1138,62 +1011,66 @@ export default function Tracking({
         ) : (
           <p className="muted">{t("No data in this period.")}</p>
         )}
-        {feesPending ? monthlyFees : null}
-        <section>
-          <div className="sh">
-            <h2>{t("Students")}</h2>
-            <span>{t(students.length === 1 ? "{count} student" : "{count} students", { count: students.length })}</span>
-          </div>
-          <div className="chip-row" role="group" aria-label={t("Filter students")}>
-            {mobileChips.map((item) => (
-              <button
-                type="button"
-                key={item.value}
-                className={`chip ${chip === item.value ? "is-active" : ""}`}
-                aria-pressed={chip === item.value}
-                onClick={() => setChip(item.value)}
-              >
-                {item.label}
-                <b>{item.count}</b>
-              </button>
-            ))}
-          </div>
-          <div className="list-rows">
-            {mobileList.map((row) => {
-              const look = rowView(row);
-              return (
-                <ListRow
-                  key={row.student.id}
-                  className={spotlit("students", row.student.id)}
-                  avatar={<StudentAvatar avatarId={row.student.avatarId} name={row.student.fullName} decorative />}
-                  name={row.student.fullName}
-                  context={
-                    tab === "payments"
-                      ? row.owed
-                        ? `${t(row.overdue ? "Overdue" : "Pending")} · ${
-                            row.monthlyDue.length
-                              ? t("monthly fee")
-                              : row.reasons
-                                  .filter((item) => item.kind === "class")
-                                  .map((item) => formatShortDate(item.date, locale))
-                                  .slice(0, 2)
-                                  .join(", ")
-                          }`
-                        : t("Paid {amount}", { amount: formatMoney(row.paid, locale) })
-                      : tab === "attendance"
-                        ? `${groupNamesOf(row.student, groupsById, t) || t("Individual")} · ${t("{present} of {total}", { present: row.classes - row.absences, total: row.classes })}`
-                        : look.sub
-                  }
-                  value={tab === "payments" && !row.owed ? t("Up to date") : look.value}
-                  valueTone={tab === "payments" && !row.owed ? "ok" : look.tone.replace("text-", "")}
-                  onClick={() => setSheet({ type: "student", id: row.student.id })}
-                />
-              );
-            })}
-            {!mobileList.length ? <p className="muted">{t("Nobody in this filter.")}</p> : null}
-          </div>
-        </section>
-        {feesPending ? null : monthlyFees}
+        {tab !== "payments" || pickedStudents ? (
+          <section>
+            <div className="sh">
+              <h2>{t("Students")}</h2>
+              <span>
+                {t(students.length === 1 ? "{count} student" : "{count} students", { count: students.length })}
+              </span>
+            </div>
+            {mobileChips ? (
+              <div className="chip-row" role="group" aria-label={t("Filter students")}>
+                {mobileChips.map((item) => (
+                  <button
+                    type="button"
+                    key={item.value}
+                    className={`chip ${chip === item.value ? "is-active" : ""}`}
+                    aria-pressed={chip === item.value}
+                    onClick={() => setChip(item.value)}
+                  >
+                    {item.label}
+                    <b>{item.count}</b>
+                  </button>
+                ))}
+              </div>
+            ) : null}
+            <div className="list-rows">
+              {mobileList.map((row) => {
+                const look = rowView(row);
+                return (
+                  <ListRow
+                    key={row.student.id}
+                    className={spotlit("students", row.student.id)}
+                    avatar={<StudentAvatar avatarId={row.student.avatarId} name={row.student.fullName} decorative />}
+                    name={row.student.fullName}
+                    context={
+                      tab === "payments"
+                        ? row.owed
+                          ? `${t(row.overdue ? "Overdue" : "Pending")} · ${
+                              row.monthlyDue.length
+                                ? t("monthly fee")
+                                : row.reasons
+                                    .filter((item) => item.kind === "class")
+                                    .map((item) => formatShortDate(item.date, locale))
+                                    .slice(0, 2)
+                                    .join(", ")
+                            }`
+                          : t("Paid {amount}", { amount: formatMoney(row.paid, locale) })
+                        : tab === "attendance"
+                          ? `${groupNamesOf(row.student, groupsById, t) || t("Individual")} · ${t("{present} of {total}", { present: row.classes - row.absences, total: row.classes })}`
+                          : look.sub
+                    }
+                    value={tab === "payments" && !row.owed ? t("Up to date") : look.value}
+                    valueTone={tab === "payments" && !row.owed ? "ok" : look.tone.replace("text-", "")}
+                    onClick={() => setSheet({ type: "student", id: row.student.id })}
+                  />
+                );
+              })}
+              {!mobileList.length ? <p className="muted">{t("Nobody in this filter.")}</p> : null}
+            </div>
+          </section>
+        ) : null}
         <Button icon={Download} className="tracking-export" onClick={exportVisible}>
           {t("Export to Excel")}
         </Button>
@@ -1300,7 +1177,6 @@ export default function Tracking({
               groupsById={groupsById}
               actions={actions}
               busy={busy}
-              onPay={payMonthly}
               onUndo={undoMonthly}
               onOpenStudent={() => openPage?.("community", { type: "open-student", id: sheetStudent.student.id })}
               openPage={openPage}
@@ -1309,6 +1185,7 @@ export default function Tracking({
           ) : null}
         </BottomSheet>
         {rangeDrawer}
+        {dateDrawer}
         {lostPanels}
         {collectSheet}
       </div>
@@ -1341,22 +1218,6 @@ export default function Tracking({
                 </option>
               ))}
             </Select>
-            <IconButton
-              label={
-                period === "custom"
-                  ? t("Custom range")
-                  : reportDate
-                    ? t("Report date: {date}", { date: formatShortDate(reportDate, locale) })
-                    : t("Report date")
-              }
-              icon={CalendarDays}
-              className={reportDate || period === "custom" ? "is-active" : ""}
-              onClick={() => {
-                if (period === "custom") return openRange();
-                setDateDraft(asOf);
-                setDateOpen(true);
-              }}
-            />
             <Button icon={Download} onClick={exportVisible}>
               {t("Export Excel")}
             </Button>
@@ -1365,27 +1226,25 @@ export default function Tracking({
       />
       <div className="tracking-bar" data-onboarding-tour="tracking">
         <Tabs value={tab} onChange={(value) => changeTab(value)} items={TAB_ITEMS} ariaLabel={t("Tracking views")} />
-        <Segmented value={mode} onChange={setMode} label={t("Show")} items={MODE_ITEMS} />
+        <div className="tracking-tools">
+          {scopeNode}
+          {groupSelect}
+          {mode === "summary" ? (
+            <ChartViewPicker
+              metric={TAB_METRIC[tab]}
+              value={view}
+              monthly={period === "month"}
+              menu
+              className="tracking-view-picker"
+              onChange={pickView}
+            />
+          ) : null}
+          <Button onClick={() => setMode(mode === "summary" ? "breakdown" : "summary")}>
+            {t(mode === "summary" ? "View records" : "View summary")}
+          </Button>
+        </div>
       </div>
-      <div className="tracking-scope">
-        {groupSelect}
-        {scopeNode}
-        <ChartViewPicker
-          metric={TAB_METRIC[tab]}
-          value={view}
-          monthly={period === "month"}
-          className="tracking-view-picker"
-          onChange={pickView}
-        />
-      </div>
-      {reportDate && period !== "custom" ? (
-        <p className="notice tracking-date-note">
-          {t("Showing figures up to {date}.", { date: formatDayMonth(reportDate, locale) })}{" "}
-          <button type="button" className="link-button" onClick={() => setReportDate("")}>
-            {t("Back to today")}
-          </button>
-        </p>
-      ) : null}
+      {dateNote}
       {mode === "summary" ? (
         <div className={`tracking-cols hibi-chart ${tab === "grades" ? "is-indigo" : ""}`}>
           <section className="tracking-chart" aria-labelledby="tracking-chart-title">
@@ -1429,29 +1288,22 @@ export default function Tracking({
                 )}
               </div>
             )}
-            <div className="leg" hidden={!plot || !metric.points.length}>
-              {tab === "grades" ? (
-                <>
-                  <span>
-                    <i className="leg-dot" />
-                    {t("Average of the assignment")}
-                  </span>
-                  <span>
-                    <i className="leg-range" />
-                    {t("From lowest to highest")}
-                  </span>
-                  <span>
-                    <i className="leg-line" />
-                    {t("Low grade · {value}", { value: formatScore(kpis.gradeThreshold, locale) })}
-                  </span>
-                </>
-              ) : (
+            {tab === "grades" ? (
+              <div className="leg" hidden={!plot || !metric.points.length}>
                 <span>
-                  <i className="leg-bar" />
-                  {t("Collections by payment date")}
+                  <i className="leg-dot" />
+                  {t("Average of the assignment")}
                 </span>
-              )}
-            </div>
+                <span>
+                  <i className="leg-range" />
+                  {t("From lowest to highest")}
+                </span>
+                <span>
+                  <i className="leg-line" />
+                  {t("Low grade · {value}", { value: formatScore(kpis.gradeThreshold, locale) })}
+                </span>
+              </div>
+            ) : null}
             {focusLabel ? (
               <div className="focus" aria-live="polite">
                 <span className="overline">{t("Showing")}</span>
@@ -1484,52 +1336,69 @@ export default function Tracking({
             ) : null}
           </section>
           <aside className="tlist" aria-labelledby="tracking-list-title">
-            <div className="lh">
-              <h2 id="tracking-list-title" className="overline">
-                {listTitle}
-              </h2>
-            </div>
-            {list.map((row) => {
-              const look = rowView(row);
-              return (
-                <button
-                  type="button"
-                  key={row.student.id}
-                  className={`tsr ${studentId === row.student.id ? "on" : look.hit ? "hit" : ""} ${spotlit("students", row.student.id)}`}
-                  aria-pressed={studentId === row.student.id}
-                  onClick={() => setStudentId(studentId === row.student.id ? "" : row.student.id)}
-                >
-                  <StudentAvatar avatarId={row.student.avatarId} name={row.student.fullName} size="small" decorative />
-                  <span className="nm">
-                    <strong>{row.student.fullName}</strong>
-                    <small>{look.sub}</small>
-                  </span>
-                  <span className="rv">
-                    <b className={look.tone}>{look.value}</b>
-                    {look.squares?.length ? (
-                      <span className="mini" aria-hidden="true">
-                        {look.squares.map((entry, squareIndex) => (
-                          <span key={squareIndex} className={entry.code === "A" ? "is-absent" : "is-present"} />
-                        ))}
+            {tab === "payments" && !focusLabel ? (
+              <CollectList
+                {...collectListProps}
+                id="tracking-list-title"
+                limit={8}
+                selectedId={studentId}
+                onOpen={(id) => setStudentId(studentId === id ? "" : id)}
+              />
+            ) : (
+              <>
+                <div className="lh">
+                  <h2 id="tracking-list-title" className="overline">
+                    {listTitle}
+                  </h2>
+                </div>
+                {list.map((row) => {
+                  const look = rowView(row);
+                  return (
+                    <button
+                      type="button"
+                      key={row.student.id}
+                      className={`tsr ${studentId === row.student.id ? "on" : look.hit ? "hit" : ""} ${spotlit("students", row.student.id)}`}
+                      aria-pressed={studentId === row.student.id}
+                      onClick={() => setStudentId(studentId === row.student.id ? "" : row.student.id)}
+                    >
+                      <StudentAvatar
+                        avatarId={row.student.avatarId}
+                        name={row.student.fullName}
+                        size="small"
+                        decorative
+                      />
+                      <span className="nm">
+                        <strong>{row.student.fullName}</strong>
+                        <small>{look.sub}</small>
                       </span>
-                    ) : null}
-                    {look.bars?.length ? (
-                      <span className="mini" aria-hidden="true">
-                        {look.bars.map((value, barIndex) => (
-                          <i
-                            key={barIndex}
-                            style={{ height: `${value * 10}%` }}
-                            className={value < kpis.gradeThreshold ? "is-low" : ""}
-                          />
-                        ))}
+                      <span className="rv">
+                        <b className={look.tone}>{look.value}</b>
+                        {look.squares?.length ? (
+                          <span className="mini" aria-hidden="true">
+                            {look.squares.map((entry, squareIndex) => (
+                              <span key={squareIndex} className={entry.code === "A" ? "is-absent" : "is-present"} />
+                            ))}
+                          </span>
+                        ) : null}
+                        {look.bars?.length ? (
+                          <span className="mini" aria-hidden="true">
+                            {look.bars.map((value, barIndex) => (
+                              <i
+                                key={barIndex}
+                                style={{ height: `${value * 10}%` }}
+                                className={value < kpis.gradeThreshold ? "is-low" : ""}
+                              />
+                            ))}
+                          </span>
+                        ) : null}
+                        {look.status ? <span className={`st ${look.status.tone}`}>{look.status.text}</span> : null}
                       </span>
-                    ) : null}
-                    {look.status ? <span className={`st ${look.status.tone}`}>{look.status.text}</span> : null}
-                  </span>
-                </button>
-              );
-            })}
-            {!list.length ? <p className="muted tlist-empty">{t("Nobody in this filter.")}</p> : null}
+                    </button>
+                  );
+                })}
+                {!list.length ? <p className="muted tlist-empty">{t("Nobody in this filter.")}</p> : null}
+              </>
+            )}
             {tab === "payments" && stale.total > 0 ? (
               <div className="tlist-foot">
                 <span>
@@ -1610,43 +1479,8 @@ export default function Tracking({
           </div>
         </section>
       )}
-      {monthlyFees}
-
-      <Drawer
-        open={dateOpen}
-        onClose={() => setDateOpen(false)}
-        title={t("Report date")}
-        description={t("See the figures as they were on another day. Saved records do not change.")}
-        size="compact"
-        footer={
-          <>
-            <Button
-              onClick={() => {
-                setReportDate("");
-                setDateOpen(false);
-                reset();
-              }}
-            >
-              {t("Use today")}
-            </Button>
-            <Button
-              variant="primary"
-              onClick={() => {
-                setReportDate(dateDraft && dateDraft !== liveDate ? dateDraft : "");
-                setDateOpen(false);
-                reset();
-              }}
-            >
-              {t("Apply")}
-            </Button>
-          </>
-        }
-      >
-        <Field label={t("Report date")}>
-          <Input type="date" value={dateDraft} max={liveDate} onChange={(event) => setDateDraft(event.target.value)} />
-        </Field>
-      </Drawer>
       {rangeDrawer}
+      {dateDrawer}
       {lostPanels}
       {collectSheet}
     </div>

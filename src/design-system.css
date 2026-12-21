@@ -971,6 +971,78 @@ button.kpi[aria-pressed="true"] {
   flex: none;
 }
 
+/* Tablets: the sidebar becomes a rail of icons, so a list and its detail fit side by side. */
+@media (min-width: 781px) and (max-width: 1200px) {
+  .hibi-sidebar {
+    width: 88px;
+    padding: 20px 8px;
+    align-items: center;
+  }
+
+  .hibi-brand {
+    align-self: center;
+    padding-left: 0;
+  }
+
+  .hibi-brand img {
+    width: 68px;
+    height: auto;
+  }
+
+  .sidebar-nav {
+    width: 100%;
+  }
+
+  .sidebar-link {
+    flex-direction: column;
+    justify-content: center;
+    gap: 4px;
+    min-height: 60px;
+    padding: 6px 2px;
+    font: 700 11px/14px var(--font-sans);
+  }
+
+  .sidebar-link svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .sidebar-companion {
+    align-items: center;
+    padding: 0;
+  }
+
+  .sidebar-toolbar .sync-pill {
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    font-size: 0;
+  }
+
+  .sidebar-toolbar .sync-pill::before {
+    width: 12px;
+    height: 12px;
+  }
+
+  .hibi-main {
+    --sheet-pad: 24px;
+  }
+
+  .split {
+    flex-wrap: nowrap;
+    column-gap: 24px;
+  }
+
+  .split-rail {
+    flex: 0 0 220px;
+  }
+
+  .split-main {
+    flex: 1 1 0;
+  }
+}
+
 @media (max-width: 1100px) {
   .split-divided > .split-main {
     padding-left: 0;

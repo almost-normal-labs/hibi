@@ -107,36 +107,43 @@ function planNote(plan, debts, t, locale) {
 /**
  * «Cobrar»: every debt of one student in one sheet. All come checked; the amount starts at what the
  * checked ones add up to, and less than that is applied oldest first (see `allocatePayment`).
- * `rows` are `studentDebtRows`; lost ones stay out. «Dar un adeudo por perdido…» lists the overdue ones.
+ * With `only` (a debt's key) just that one comes checked. A fee not due yet is offered unchecked next to
+ * what is already owed. `rows` are `studentDebtRows`; lost ones stay out. «Dar un adeudo por perdido…»
+ * lists the overdue ones.
  */
-export function CollectSheet({ open, onClose, studentId, studentName, rows, lostActions, busy = false }) {
+export function CollectSheet({ open, only = "", onClose, studentId, studentName, rows, lostActions, busy = false }) {
   const { t, locale } = useI18n();
-  const [off, setOff] = useState(() => new Set());
+  const debts = rows.filter((debt) => !debt.lost);
+  const due = debts.some((debt) => !debt.upcoming) ? debts.filter((debt) => !debt.upcoming) : debts;
+  const startOff = () => {
+    const on = debts.some((debt) => debt.key === only) ? [only] : due.map((debt) => debt.key);
+    return new Set(debts.map((debt) => debt.key).filter((key) => !on.includes(key)));
+  };
+  const [off, setOff] = useState(startOff);
   const [typed, setTyped] = useState(/** @type {string | null} */ (null));
   const [more, setMore] = useState(false);
   const [mode, setMode] = useState("pay");
   const [wasOpen, setWasOpen] = useState(open);
-  // Each opening starts over: everything checked, the whole amount.
+  // Each opening starts over: its debts checked, the whole amount.
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
-      setOff(new Set());
+      setOff(startOff());
       setTyped(null);
       setMore(false);
       setMode("pay");
     }
   }
-  const debts = rows.filter((debt) => !debt.lost);
   const losable = debts.filter((debt) => debt.canLose);
   const checked = debts.filter((debt) => !off.has(debt.key));
   const total = sumMoney(checked, (debt) => debt.amount);
-  const owed = sumMoney(debts, (debt) => debt.amount);
+  const owed = sumMoney(due, (debt) => debt.amount);
   const text = typed ?? String(total);
   const plan = allocatePayment(checked, text === "" ? 0 : Number(text));
   const working = busy || lostActions.busy;
   const severalGroups = new Set(debts.map((debt) => debt.groupId)).size > 1;
   const onlyMonths = debts.every((debt) => debt.kind === "monthly");
-  const shown = more || debts.length <= SHOWN + 1 ? debts : debts.slice(0, SHOWN);
+  const shown = more || only || debts.length <= SHOWN + 1 ? debts : debts.slice(0, SHOWN);
   const toggle = (key) => {
     setOff((current) => {
       const next = new Set(current);
@@ -229,7 +236,7 @@ export function CollectSheet({ open, onClose, studentId, studentName, rows, lost
               <span className="overline">{t("Owes")}</span>
               <b>{formatMoney(owed, locale)}</b>
             </span>
-            <span>{owedLine(debts, t, locale)}</span>
+            <span>{owedLine(due, t, locale)}</span>
           </div>
           <h3 className="overline collect-overline">
             {t(onlyMonths ? "Months this payment covers" : "What this payment covers")}
@@ -275,7 +282,8 @@ export function CollectButton({
   rows,
   lostActions,
   busy = false,
-  variant = "primary",
+  only = "",
+  label = "",
   className = "",
 }) {
   const { t } = useI18n();
@@ -284,16 +292,17 @@ export function CollectButton({
   return (
     <>
       <Button
-        variant={variant}
+        variant="primary"
         className={`collect-open ${className}`.trim()}
-        aria-label={`${t("Collect")}: ${studentName}`}
+        aria-label={`${label || t("Collect")}: ${studentName}`}
         disabled={busy || lostActions.busy}
         onClick={() => setOpen(true)}
       >
-        {t("Collect")}
+        {label || t("Collect")}
       </Button>
       <CollectSheet
         open={open}
+        only={only}
         onClose={() => setOpen(false)}
         studentId={studentId}
         studentName={studentName}

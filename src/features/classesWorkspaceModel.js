@@ -10,7 +10,7 @@ function studentGroupIds(student) {
 
 /** Status word and dot for each workspace status. */
 export const STATUS_LOOK = {
-  Registered: { label: "Completed", className: "st-done" },
+  Registered: { label: "Recorded", className: "st-done" },
   Pending: { label: "Not recorded", className: "st-pend" },
   Cancelled: { label: "Cancelled", className: "st-prog" },
   Rescheduled: { label: "Rescheduled", className: "st-prog" },

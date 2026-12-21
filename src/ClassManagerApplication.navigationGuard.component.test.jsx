@@ -52,7 +52,7 @@ describe("unsaved class changes guard", () => {
     );
     await screen.findByRole("navigation", { name: "Primary navigation" });
     await go(user, "Classes");
-    await screen.findByRole("heading", { name: "Classes", level: 1 });
+    await screen.findByRole("heading", { name: "Classes", level: 1 }, { timeout: 15000 });
     await markAnaPresent(user);
 
     // A navigation link: «Seguir editando» stays, with the draft intact.
@@ -75,7 +75,7 @@ describe("unsaved class changes guard", () => {
 
     // Forward still leads to Classes: the replay moved through history instead of pushing a new entry.
     window.history.forward();
-    await screen.findByRole("heading", { name: "Classes", level: 1 });
+    await screen.findByRole("heading", { name: "Classes", level: 1 }, { timeout: 15000 });
     expect(window.location.pathname).toBe("/classes");
 
     // «Descartar cambios» after a link replays the same click.
@@ -90,7 +90,7 @@ describe("unsaved class changes guard", () => {
 });
 
 describe("unsaved Community changes guard", () => {
-  it("asks once when Back leaves the page from a non-default view with an open, edited student", async () => {
+  it("asks once when Back leaves the page from a non-default view with an open, edited form", async () => {
     const user = userEvent.setup();
     render(
       <I18nProvider>
@@ -99,14 +99,13 @@ describe("unsaved Community changes guard", () => {
     );
     await go(user, "Community");
     await screen.findByRole("heading", { name: "Community", level: 1 }, { timeout: 15000 });
-    await user.click(screen.getByRole("tab", { name: "Students" }));
-    await waitFor(() => expect(screen.getByRole("tab", { name: "Students" })).toHaveAttribute("aria-selected", "true"));
-    await user.click(await screen.findByRole("button", { name: "Open Ana" }, { timeout: 10000 }));
-    await user.click(screen.getByRole("button", { name: "Edit student" }));
-    const editor = await screen.findByRole("dialog", { name: "Edit student" });
-    await user.type(within(editor).getByLabelText("Notes"), "dirty");
+    await user.click(screen.getByRole("tab", { name: "Groups" }));
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Groups" })).toHaveAttribute("aria-selected", "true"));
+    await user.click(screen.getByRole("button", { name: "Add student" }));
+    const editor = await screen.findByRole("dialog", { name: "Add student" });
+    await user.type(within(editor).getByLabelText(/Full name/), "dirty");
 
-    // Back three entries (the editor, the Students view, then Home): the view and drawer guards must not ask again.
+    // Back three entries (the editor, the Groups view, then Home): the view and drawer guards must not ask again.
     window.history.go(-3);
     const question = await screen.findByRole("alertdialog");
     await waitFor(() => expect(window.location.pathname).toBe("/community"));

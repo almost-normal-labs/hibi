@@ -41,8 +41,9 @@ for (const width of [1440, 390]) {
       // The mobile header shortens the action to «Nueva».
       await page.getByRole("button", { name: width < 600 ? "Nueva" : "Nueva clase", exact: true }).click();
       const editor = page.getByRole("dialog", { name: "Nueva clase", exact: true });
-      // The drawer opens on a one-time class; the repeat controls belong to «Recurrente».
-      await editor.getByRole("button", { name: "Recurrente", exact: true }).click();
+      // The drawer opens on a class that does not repeat; the pattern shows once it does.
+      await editor.getByRole("combobox", { name: "Se repite", exact: true }).click();
+      await page.getByRole("option", { name: "Cada semana" }).click();
       await editor.getByRole("combobox", { name: "Empieza", exact: true }).click();
       const calendar = page.getByRole("dialog", { name: "Elegir fecha" });
       await expect(calendar).toBeVisible();
@@ -61,7 +62,7 @@ for (const width of [1440, 390]) {
       await clock.getByRole("button", { name: /^7:00/ }).click();
       await clock.getByRole("button", { name: "00 minutos" }).click();
       await expect(editor.getByRole("combobox", { name: "Hora", exact: true })).toContainText("7:00");
-      await editor.getByRole("combobox", { name: "Repetir", exact: true }).click();
+      await editor.getByRole("combobox", { name: "Patrón", exact: true }).click();
       const repeat = page.getByRole("dialog", { name: "Repetir", exact: true });
       await repeat.getByRole("button", { name: "Aumentar intervalo" }).click();
       await expect(repeat.locator(".repeat-next")).toContainText("Próximas clases");

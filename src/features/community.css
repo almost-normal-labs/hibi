@@ -19,6 +19,10 @@
   margin-bottom: 8px;
 }
 
+.community-page .blk:empty {
+  display: none;
+}
+
 .community-page .cols {
   display: flex;
   flex-wrap: wrap;
@@ -1222,5 +1226,53 @@
   gap: 10px;
   margin: 0;
   font: 600 14px/20px var(--font-sans);
+  color: var(--sumi-muted);
+}
+
+/* «Próximos pagos»: the way into the payment dates of a monthly group, right under how it charges. */
+.billing-next {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 56px;
+  margin-top: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--sumi);
+  font-family: var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+
+.billing-next:hover {
+  background: var(--washi);
+}
+
+.billing-next > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.billing-next strong,
+.billing-next small {
+  display: block;
+}
+
+.billing-next strong {
+  font: 700 15px/20px var(--font-sans);
+}
+
+.billing-next small {
+  font: 500 13px/18px var(--font-sans);
+  color: var(--sumi-muted);
+}
+
+.billing-next svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
   color: var(--sumi-muted);
 }

@@ -146,7 +146,7 @@ afterEach(() => {
 });
 
 describe("Community students", () => {
-  it("puts students with something pending first and shows the month in the detail", async () => {
+  it("lists students by name and shows the month in the detail", async () => {
     const user = userEvent.setup();
     setup();
     await user.click(screen.getByRole("tab", { name: "Students" }));
@@ -154,7 +154,7 @@ describe("Community students", () => {
     const names = within(list)
       .getAllByRole("button", { name: /^Open / })
       .map((button) => button.getAttribute("aria-label"));
-    expect(names.slice(0, 1)).toEqual(["Open Luna López"]);
+    expect(names.slice(0, 3)).toEqual(["Open Camila Torres", "Open Diego Soto", "Open Luna López"]);
     // The row names the group only; the attendance warning lives in the detail.
     expect(within(list).queryByText(/missed 2 of 3/)).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Open Luna López" }));
@@ -292,7 +292,11 @@ describe("Community debts", () => {
         }),
     );
     const debts = document.querySelector(".debts");
-    const [pay] = within(debts).getAllByRole("button", { name: /^Mark paid/ });
+    // One debt opens «Cobrar» with only that one checked.
+    fireEvent.click(within(debts).getAllByRole("button", { name: /^Collect: October/ })[0]);
+    const sheet = await screen.findByRole("dialog", { name: "Rosa Peña" });
+    expect(within(sheet).getAllByRole("checkbox", { checked: true })).toHaveLength(1);
+    const pay = within(sheet).getByRole("button", { name: /^Collect \$/ });
     fireEvent.click(pay);
     fireEvent.click(pay);
     await waitFor(() => expect(finish).toBeTypeOf("function"));
@@ -772,7 +776,7 @@ describe("Community on a phone", () => {
     localStorage.setItem(LANGUAGE_STORAGE_KEY, "es");
     const user = userEvent.setup();
     const { saved } = setup();
-    expect(screen.getByRole("heading", { name: "Con pendientes" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Con pendientes" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Abrir Luna López" }));
     const sheet = await screen.findByRole("dialog", { name: "Luna López" });
     expect(within(sheet).getByText("Clases de octubre")).toBeInTheDocument();
@@ -966,7 +970,8 @@ describe("Community unsaved changes", () => {
   it("asks in-app before closing an edited billing drawer", async () => {
     const user = userEvent.setup();
     setup();
-    await user.click(screen.getByRole("button", { name: "View group Primaria 5A" }));
+    await user.click(screen.getByRole("tab", { name: "Groups" }));
+    await user.click(screen.getByRole("button", { name: "Open Primaria 5A" }));
     await user.click(screen.getByRole("button", { name: "Edit billing" }));
     await user.click(screen.getByRole("button", { name: "Monthly" }));
     await user.click(screen.getByRole("button", { name: "Cancel" }));
@@ -985,16 +990,7 @@ describe("Community unsaved changes", () => {
 });
 
 describe("Community audit fixes", () => {
-  it("names each «Ver grupo» button after its group", () => {
-    setup();
-    const button = screen.getByRole("button", { name: "View group Primaria 5A" });
-    expect(button).toHaveTextContent("View group");
-    expect(
-      screen.getAllByRole("button", { name: /^View group / }).map((item) => item.getAttribute("aria-label")),
-    ).toEqual(["View group Primaria 5A"]);
-  });
-
-  it("shows students of an archived group under it and leaves them out of the active count", async () => {
+  it("names the archived group of its students and leaves them out of the active count", async () => {
     const state = communityState();
     state.students.push(
       createStudent({ id: "s5", code: "ANA-5", fullName: "Ana Ruiz", groupIds: ["g-old"], avatarId: "fox" }),
@@ -1003,11 +999,7 @@ describe("Community audit fixes", () => {
     // Luna, Diego and Camila are active; Ana only belongs to an archived group.
     expect(screen.getByText(/3 active students in 1 group/)).toBeInTheDocument();
     const list = screen.getByRole("navigation", { name: "Students" });
-    const archived = within(list).getByText("In archived groups").closest(".list-group");
-    expect(within(archived).getByRole("button", { name: "Open Ana Ruiz" })).toHaveTextContent("Inglés (archived)");
-    const loose = within(list).getByText("Individual and without a group").closest(".list-group");
-    expect(within(loose).queryByRole("button", { name: "Open Ana Ruiz" })).not.toBeInTheDocument();
-    expect(within(loose).getByRole("button", { name: "Open Camila Torres" })).toBeInTheDocument();
+    expect(within(list).getByRole("button", { name: "Open Ana Ruiz" })).toHaveTextContent("Inglés (archived)");
   });
 
   it("brings the student card into view when it is below the fold", async () => {

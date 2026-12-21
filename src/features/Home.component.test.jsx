@@ -224,8 +224,8 @@ describe("Home", () => {
     await user.click(within(tabs).getByRole("tab", { name: /Collections/ }));
     expect(screen.getByText("Collections by payment date", { selector: ".xp-caption" })).toBeInTheDocument();
     await user.click(screen.getByRole("combobox", { name: "Chart view" }));
-    await user.click(screen.getByRole("option", { name: "Accumulated" }));
-    expect(screen.getByText("Accumulated collections", { selector: ".xp-caption" })).toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: "Month close" }));
+    expect(screen.getByText("Accumulated and probable close", { selector: ".xp-caption" })).toBeInTheDocument();
     await user.click(screen.getByRole("combobox", { name: "Filter by group" }));
     await user.click(screen.getByRole("option", { name: "Reading" }));
     await user.click(screen.getByRole("button", { name: "Close detail and return to the three charts" }));
@@ -352,6 +352,12 @@ describe("Home", () => {
 
   it("changes the period and picks points", async () => {
     const user = userEvent.setup();
+    renderHome();
+    // «Monthly» opens first; the period chosen last is the one the next visit opens on.
+    expect(screen.getByRole("heading", { name: "Your month · October" })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Weekly" }));
+    expect(screen.getByRole("heading", { name: "Your week · 19 to 25 Oct" })).toBeInTheDocument();
+    cleanup();
     renderHome();
     expect(screen.getByRole("heading", { name: "Your week · 19 to 25 Oct" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Monthly" }));

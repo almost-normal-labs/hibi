@@ -20,6 +20,10 @@
   color: var(--sumi-muted);
 }
 
+.agenda-week-head small {
+  white-space: nowrap;
+}
+
 .agenda-week-nav {
   display: inline-flex;
   gap: 2px;
@@ -212,25 +216,13 @@
   font: 800 28px/34px var(--font-sans);
 }
 
-.monthly-badge {
-  display: inline-flex;
-  align-items: center;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: var(--radius-pill);
-  background: var(--indigo-soft);
-  color: var(--indigo);
-  font: 700 12px/16px var(--font-sans);
-  white-space: nowrap;
-}
-
 .register-head .button-ghost {
   color: var(--sumi);
 }
 
-.register-head-actions {
+.register-head > .register-head-actions {
   display: flex;
-  flex-wrap: wrap;
+  flex-flow: row wrap;
   align-items: center;
   gap: 4px;
 }
@@ -244,9 +236,8 @@
   align-items: flex-end;
   gap: 16px;
   flex-wrap: wrap;
-  padding: 20px 0;
+  padding: 16px 0;
   border-top: 1px solid var(--line-soft);
-  border-bottom: 1px solid var(--line-soft);
 }
 
 .task-row .task-name {
@@ -257,22 +248,27 @@
   width: 140px;
 }
 
-.task-switch-row {
-  display: none;
-}
-
 .roster-grid {
   display: flex;
   flex-direction: column;
+  min-width: 540px;
+}
+
+.roster-grid.has-grade {
   min-width: 680px;
 }
 
 .roster-grid .roster-head,
 .roster-grid .roster-row {
   display: grid;
-  grid-template-columns: minmax(220px, 1.4fr) 112px minmax(210px, 1.3fr) 128px;
+  grid-template-columns: minmax(180px, 1.4fr) 112px minmax(210px, 1.3fr);
   gap: 16px;
   align-items: center;
+}
+
+.roster-grid.has-grade .roster-head,
+.roster-grid.has-grade .roster-row {
+  grid-template-columns: minmax(180px, 1.4fr) 112px minmax(210px, 1.3fr) 128px;
 }
 
 .roster-head {
@@ -321,6 +317,21 @@
 .monthly-pay small {
   font: 500 12px/16px var(--font-sans);
   color: var(--sumi-muted);
+}
+
+/* A fee already paid only needs to be told apart from the ones to collect. */
+.monthly-pay.is-paid {
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+}
+
+.paid-dot {
+  width: 12px;
+  height: 12px;
+  margin: 0 4px;
+  border-radius: 50%;
+  background: var(--jade);
 }
 
 .register-summary {
@@ -942,43 +953,6 @@
   background: var(--washi);
 }
 
-.price-row {
-  display: grid;
-  grid-template-columns: 1.1fr 1fr 1fr;
-  padding-top: 20px;
-  border-top: 1px solid var(--line-soft);
-}
-
-.price-row.is-two {
-  grid-template-columns: 1.1fr 1fr;
-}
-
-.price-figure {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding-left: 16px;
-  margin-left: 16px;
-  border-left: 1px solid var(--line-soft);
-}
-
-.price-figure b {
-  height: 44px;
-  display: flex;
-  align-items: center;
-  font: 800 22px/28px var(--font-sans);
-  font-variant-numeric: tabular-nums;
-}
-
-.rate-change {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-top: -10px;
-  font: 600 13px/18px var(--font-sans);
-  color: var(--ocre-ink);
-}
-
 /* «Nueva clase» with a group and «Recurrente»: the group's weekly schedule, and a duplicate-slot block. */
 .group-series-note {
   display: flex;
@@ -1016,10 +990,8 @@
   font-weight: 700;
 }
 
-.edit-scope-note {
-  margin: -8px 0 0;
-  font: 500 13px/18px var(--font-sans);
-  color: var(--sumi-muted);
+.edit-class-end {
+  align-self: flex-start;
 }
 
 .participants-box {
@@ -1117,64 +1089,40 @@
     color: var(--sumi-muted);
   }
 
-  .current-card .monthly-badge {
-    align-self: flex-start;
-  }
-
-  .register-head,
-  .task-row {
+  .register-head {
     display: none;
   }
 
-  .task-switch-row {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 12px;
-    align-items: center;
-    min-height: 52px;
-    border-top: 1px solid var(--line-soft);
-    border-bottom: 1px solid var(--line-soft);
-  }
-
-  .task-switch-row b {
-    display: block;
-    font: 700 15px/20px var(--font-sans);
-  }
-
-  .task-switch-row small {
-    display: block;
-    font: 500 13px/18px var(--font-sans);
-    color: var(--sumi-muted);
-  }
-
-  .task-switch-row .switch.is-on {
-    background: var(--sumi);
-  }
-
-  .task-fields-mobile {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 96px;
-    gap: 10px;
-    padding-top: 12px;
-  }
-
-  .roster-section-head {
+  .current-actions {
     display: flex;
-    justify-content: space-between;
-    align-items: baseline;
-    margin: 4px 0 8px;
+    flex-wrap: wrap;
+    gap: 0 4px;
+    padding-top: 4px;
   }
 
-  .roster-section-head h2 {
-    margin: 0;
-    font: 800 18px/24px var(--font-sans);
+  .current-actions .button {
+    padding-inline: 10px;
+    color: var(--sumi);
+  }
+
+  .task-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 84px 44px;
+    gap: 8px;
+    padding: 8px 0 14px;
+    border-top: 0;
+  }
+
+  .task-row .task-max {
+    width: auto;
   }
 
   .roster-scroll {
     overflow: visible;
   }
 
-  .roster-grid {
+  .roster-grid,
+  .roster-grid.has-grade {
     min-width: 0;
   }
 
@@ -1182,14 +1130,15 @@
     display: none !important;
   }
 
-  .roster-grid .roster-row {
+  .roster-grid .roster-row,
+  .roster-grid.has-grade .roster-row {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
       "who pa"
       "pay pay"
       "grade grade";
-    gap: 10px 12px;
+    gap: 0 12px;
     padding: 12px 0;
     min-height: 0;
   }
@@ -1204,11 +1153,26 @@
 
   .roster-row > [data-cell="payment"] {
     grid-area: pay;
+    margin-top: 10px;
     padding-left: 52px;
+  }
+
+  /* A paid month is only a dot: it sits before P and A instead of taking a line of its own. */
+  .roster-row > [data-cell="payment"]:has(> .is-paid:only-child > .paid-dot:only-child) {
+    grid-area: pa;
+    justify-self: start;
+    margin-top: 0;
+    padding-left: 0;
+    pointer-events: none;
+  }
+
+  .roster-row:has(> [data-cell="payment"] > .is-paid > .paid-dot:only-child) > [data-cell="attendance"] {
+    padding-left: 28px;
   }
 
   .roster-row > [data-cell="grade"] {
     grid-area: grade;
+    margin-top: 10px;
     padding-left: 52px;
   }
 
@@ -1299,7 +1263,7 @@
     min-height: 44px;
   }
 
-  /* «¿No hubo clase? Marcar cancelada»: a quiet text action at the end of the list, far from the dock. */
+  /* «No hubo clase»: a quiet text action at the end of the list, far from the dock. */
   .register-cancel-row {
     display: flex;
     justify-content: center;
@@ -1413,6 +1377,23 @@
     box-shadow: none;
   }
 
+  .day-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .day-row > .list-row {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .day-row > .icon-button {
+    flex: none;
+    width: 44px;
+    height: 44px;
+  }
+
   .calendar-mobile-legend {
     display: flex;
     flex-wrap: wrap;
@@ -1504,21 +1485,6 @@
   .week-preview {
     display: none;
   }
-
-  .price-row {
-    grid-template-columns: 1fr 1fr;
-    row-gap: 14px;
-  }
-
-  .price-row > :first-child {
-    grid-column: 1 / -1;
-  }
-
-  .price-row .price-figure:nth-child(2) {
-    margin-left: 0;
-    padding-left: 0;
-    border-left: 0;
-  }
 }
 
 .muted-ghost {
@@ -1590,5 +1556,32 @@
 @media (max-width: 479.98px) {
   .class-form .form-grid.cols-2 {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Tablets: the week's agenda stays beside the roster, which gives up its widest gaps. */
+@media (min-width: 781px) and (max-width: 1200px) {
+  .classes-page .register {
+    flex: 1 1 0;
+  }
+
+  .roster-grid {
+    min-width: 0;
+  }
+
+  .roster-grid.has-grade {
+    min-width: 560px;
+  }
+
+  .roster-grid .roster-head,
+  .roster-grid .roster-row {
+    grid-template-columns: minmax(110px, 1.2fr) 104px minmax(130px, 1fr);
+    gap: 10px;
+  }
+
+  .roster-grid.has-grade .roster-head,
+  .roster-grid.has-grade .roster-row {
+    grid-template-columns: minmax(130px, 1.2fr) 104px minmax(130px, 1fr) 112px;
+    gap: 10px;
   }
 }

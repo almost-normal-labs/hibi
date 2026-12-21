@@ -19,6 +19,7 @@ import { normalizeSearchText } from "../utils/searchText";
 import { groupDaysLong, groupScheduleLong, studentGroupIdsOf } from "./groupLabels";
 import { contactForStudent, CONTACT_VIEWS, groupMemberContact } from "./communityContacts";
 import { billingDraftFor } from "./communityModel";
+import { UpcomingPayments } from "./UpcomingPayments";
 
 function firstName(name) {
   return String(name || "").split(" ")[0];
@@ -178,6 +179,7 @@ export function GroupDetail({
   onOpenNext,
   onOpenTracking,
   onChangeBadge,
+  actions = undefined,
 }) {
   const { t, locale } = useI18n();
   const [copied, setCopied] = useState(false);
@@ -263,6 +265,7 @@ export function GroupDetail({
       </div>
       <div className="blk is-last">
         <BillingCard group={group} members={members} state={state} asOf={asOf} onEdit={onEditBilling} />
+        <UpcomingPayments group={group} members={members} state={state} asOf={asOf} next={next} actions={actions} />
         <TrackingLink onClick={onOpenTracking} />
       </div>
     </section>
@@ -282,6 +285,7 @@ export function GroupSheet({
   onOpenStudent,
   onOpenTracking,
   onChangeBadge,
+  actions = undefined,
 }) {
   const { t, locale } = useI18n();
   return (
@@ -315,7 +319,10 @@ export function GroupSheet({
           ))}
         </div>
       </div>
-      <BillingCard group={group} members={members} state={state} asOf={asOf} onEdit={onEditBilling} />
+      <div>
+        <BillingCard group={group} members={members} state={state} asOf={asOf} onEdit={onEditBilling} />
+        <UpcomingPayments group={group} members={members} state={state} asOf={asOf} next={next} actions={actions} />
+      </div>
       <TrackingLink onClick={onOpenTracking} />
     </div>
   );

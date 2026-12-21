@@ -118,8 +118,6 @@ const EXPLICIT_TRANSLATIONS = Object.freeze({
     "Tu grupo, tus alumnos y tu agenda están listos. ¿Qué quieres hacer ahora?",
   "Open my next class": "Abrir mi próxima clase",
   "Add more students": "Añadir más alumnos",
-  "Revisit Hibi’s main features or set up another group with guidance.":
-    "Vuelve a recorrer las funciones principales de Hibi o configura otro grupo con ayuda.",
   "Guided setup": "Configuración guiada",
   "Resume guided setup": "Retomar configuración guiada",
   "We recommend a long phrase with several unrelated words. No special symbols are required.":
@@ -138,8 +136,8 @@ const EXPLICIT_TRANSLATIONS = Object.freeze({
   "hibi cat resting on a class planner": "gato de hibi descansando sobre un planificador de clases",
   Home: "Inicio",
   Payments: "Pagos",
-  Settings: "Configuración",
-  Setup: "Configuración",
+  Settings: "Ajustes",
+  Setup: "Ajustes",
   Grades: "Calificaciones",
   Progress: "Progreso",
   "Class Log": "Registro de clases",
@@ -147,7 +145,7 @@ const EXPLICIT_TRANSLATIONS = Object.freeze({
   "Primary navigation": "Navegación principal",
   "Mobile navigation": "Navegación móvil",
   "Go to Home": "Ir al inicio",
-  "Go to Setup": "Ir a Configuración",
+  "Go to Setup": "Ir a Ajustes",
   "Skip to content": "Saltar al contenido",
   Notifications: "Notificaciones",
   Language: "Idioma",
@@ -224,7 +222,7 @@ const EXPLICIT_TRANSLATIONS = Object.freeze({
   "Cloud sync is not configured": "La sincronización en la nube no está configurada",
   "This action changes saved data immediately.": "Esta acción cambia los datos guardados de inmediato.",
   "Discard your unsaved changes?": "¿Descartar los cambios sin guardar?",
-  "Discard your unsaved Setup changes?": "¿Descartar los cambios sin guardar de Configuración?",
+  "Discard your unsaved Setup changes?": "¿Descartar los cambios sin guardar de Ajustes?",
   "Discard your unsaved preference changes?": "¿Descartar los cambios sin guardar de Preferencias?",
   "Discard your unsaved student changes?": "¿Descartar los cambios sin guardar del alumno?",
   "Discard your unsaved group changes?": "¿Descartar los cambios sin guardar del grupo?",
@@ -385,9 +383,9 @@ const EXPLICIT_TRANSLATIONS = Object.freeze({
   "No collection history": "No hay historial de cobros",
   "No payments have been recorded for this period.": "No se han registrado pagos en este periodo.",
   "No groups yet": "Aún no hay grupos",
-  "Add a group in Setup to begin.": "Agrega un grupo en Configuración para comenzar.",
+  "Add a group in Setup to begin.": "Agrega un grupo en Ajustes para comenzar.",
   "No students yet": "Aún no hay alumnos",
-  "Add a student in Setup to see their snapshot.": "Agrega un alumno en Configuración para ver su resumen.",
+  "Add a student in Setup to see their snapshot.": "Agrega un alumno en Ajustes para ver su resumen.",
   "Collections – Last 8 weeks (MXN)": "Cobros – Últimas 8 semanas (MXN)",
   "Collections – Last 6 months (MXN)": "Cobros – Últimos 6 meses (MXN)",
   "Keep groups, students, and pricing in one dependable place.":
@@ -399,7 +397,7 @@ const EXPLICIT_TRANSLATIONS = Object.freeze({
   "Edit group": "Editar grupo",
   "Save group": "Guardar grupo",
   Preferences: "Preferencias",
-  "Setup sections": "Secciones de configuración",
+  "Setup sections": "Secciones de ajustes",
   "All statuses": "Todos los estados",
   "Filter students by status": "Filtrar alumnos por estado",
   "Guardian / contact": "Padre, tutor o contacto",
@@ -566,10 +564,9 @@ const EXPLICIT_TRANSLATIONS = Object.freeze({
   "Class roster": "Lista de la clase",
   "Choose a group to load its roster": "Elige un grupo para cargar su lista",
   "Only active students are included. You can manage enrollment from Setup.":
-    "Solo se incluyen alumnos activos. Puedes administrar las inscripciones desde Configuración.",
+    "Solo se incluyen alumnos activos. Puedes administrar las inscripciones desde Ajustes.",
   "This group has no active students": "Este grupo no tiene alumnos activos",
-  "Add active students in Setup, or choose another group.":
-    "Agrega alumnos activos en Configuración o elige otro grupo.",
+  "Add active students in Setup, or choose another group.": "Agrega alumnos activos en Ajustes o elige otro grupo.",
   Charge: "Cargo",
   "Amount paid": "Monto pagado",
   "Payment date": "Fecha de pago",
@@ -1090,8 +1087,6 @@ const EXPLICIT_TRANSLATIONS = Object.freeze({
   "Apply changes to": "Aplicar cambios a",
   "Past classes and saved records will remain unchanged.":
     "Las clases pasadas y los registros guardados permanecerán sin cambios.",
-  "The other classes in this series will keep their information.":
-    "Las demás clases de esta serie conservarán su información.",
   Participants: "Participantes",
   "· custom list": "· lista personalizada",
   Manage: "Administrar",
@@ -1227,7 +1222,6 @@ const EXPLICIT_TRANSLATIONS = Object.freeze({
   Type: "Tipo",
   "View details": "Ver detalles",
   "Hide details": "Ocultar detalles",
-  "Record assignment?": "¿Registrar tarea?",
   "Record assignment": "Registrar tarea",
   Yes: "Sí",
   No: "No",
@@ -1418,8 +1412,6 @@ const EXPLICIT_TRANSLATIONS = Object.freeze({
   Next: "Siguiente",
   "Start tour": "Iniciar recorrido",
   "End-to-end encryption": "Cifrado de extremo a extremo",
-  "Your tutorial progress and classroom data stay protected with E2EE.":
-    "El avance del tutorial y los datos de tus clases permanecen protegidos con E2EE.",
   // Encrypted synchronization and change review.
   "Changes need review": "Cambios por revisar",
   "Wait for saving to finish before signing out.": "Espera a que termine el guardado antes de cerrar sesión.",
@@ -1541,7 +1533,7 @@ export const SPANISH_TRANSLATIONS = {
     "Save change": "Guardar cambio",
     "Save makeup": "Guardar reposición",
     "How should this class be compensated?": "¿Cómo compensar esta clase?",
-    "Move payment by": "Recorrer el pago",
+    "Move payment by": "Cuánto se recorre",
     "New date": "Nueva fecha",
     "Discount per student": "Descuento por alumno",
     "The due date stays the same. Schedule the makeup from history.":

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { deriveAll } from "../domain";
 import {
   inScope,
-  monthlyBlocks,
+  collectCharges,
   trackingBuckets,
   trackingKpis,
   trackingMetric,
@@ -202,19 +202,27 @@ describe("tracking figures", () => {
   });
 });
 
-describe("monthly fees block", () => {
-  it("lists who owes the month and counts payments as they arrive", () => {
+describe("fees of «Por cobrar»", () => {
+  it("gives each student the month's fees, plus an older one while it was paid today", () => {
     const state = fixture();
-    const [block] = monthlyBlocks(state, AS_OF);
-    expect(block.group.id).toBe("g2");
-    expect(block).toMatchObject({ paidCount: 0, total: 1, expectedAmount: 1000, dueDate: "2026-10-05" });
-    expect(block.rows[0].charge.status).toBe("overdue");
-    state.students[2] = {
-      ...state.students[2],
-      monthlyPayments: [{ id: "m1", groupId: "g2", period: "2026-10", amount: 1000, paidAt: "2026-10-20" }],
-    };
-    expect(monthlyBlocks(state, AS_OF)[0]).toMatchObject({ paidCount: 1, paidAmount: 1000 });
-    expect(monthlyBlocks(state, AS_OF, "g1")).toEqual([]);
+    expect(collectCharges(state, AS_OF).get("s3")).toMatchObject([{ groupId: "g2", status: "overdue" }]);
+    expect(collectCharges(state, AS_OF, "g1").size).toBe(0);
+    const paid = (period, paidAt) => ({ id: `m-${period}`, groupId: "g2", period, amount: 1000, paidAt });
+    state.groups = state.groups.map((group) =>
+      group.id === "g2" ? { ...group, billing: { ...group.billing, effectiveFrom: "2026-09" } } : group,
+    );
+    state.students[2] = { ...state.students[2], monthlyPayments: [paid("2026-09", AS_OF)] };
+    expect(
+      collectCharges(state, AS_OF)
+        .get("s3")
+        .map((charge) => charge.period),
+    ).toEqual(["2026-09", "2026-10"]);
+    state.students[2] = { ...state.students[2], monthlyPayments: [paid("2026-09", "2026-09-05")] };
+    expect(
+      collectCharges(state, AS_OF)
+        .get("s3")
+        .map((charge) => charge.period),
+    ).toEqual(["2026-10"]);
   });
 });
 

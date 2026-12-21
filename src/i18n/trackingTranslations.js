@@ -1,7 +1,6 @@
 // Spanish copy for Seguimiento (docs/rediseno-v2).
 export const TRACKING_TRANSLATIONS = Object.freeze({
   "Report period": "Periodo de consulta",
-  "Report date: {date}": "Fecha de consulta: {date}",
   "This month · {month}": "Este mes · {month}",
   "{start} to {end} · through today": "{start} al {end} · hasta hoy",
   "30 days": "30 días",
@@ -15,7 +14,6 @@ export const TRACKING_TRANSLATIONS = Object.freeze({
   "See the figures as they were on another day. Saved records do not change.":
     "Mira las cifras como estaban otro día. Lo guardado no cambia.",
   Apply: "Aplicar",
-  Show: "Mostrar",
   "Individual (plural)": "Individuales",
   "This session only": "Solo en esta sesión",
   "Balance {amount} left out": "Saldo {amount} fuera",
@@ -79,13 +77,8 @@ export const TRACKING_TRANSLATIONS = Object.freeze({
   "{count} record": "{count} registro",
   "{count} records": "{count} registros",
   // Mensualidades
-  "Monthly fees · {month}": "Mensualidades · {month}",
-  "Monthly fees · {month} · {group}": "Mensualidades · {month} · {group}",
   "{paid} of {total}": "{paid} de {total}",
   "{amount} a month": "{amount} al mes",
-  "due on day {day}": "vence el día {day}",
-  "due at class {nth} of the month": "vence en la {nth} clase del mes",
-  "paid · {amount} of {expected}": "pagadas · {amount} de {expected}",
   "Monthly fees paid": "Mensualidades pagadas",
   "Paid today": "Pagó hoy",
   "paid on {day}": "pagó el {day}",
@@ -130,16 +123,12 @@ export const TRACKING_TRANSLATIONS = Object.freeze({
   "from {names}.": "de {names}.",
   "Due today": "Vence hoy",
   "Paid (fee)": "Pagada",
-  "Mark paid (fee)": "Marcar pagada",
   "Amount {name} pays": "Importe que paga {name}",
   "Record {amount}": "Registrar {amount}",
   "Paid today · until {date}": "Pagó hoy · hasta el {date}",
   "Up to date until {date}": "Al corriente hasta el {date}",
   "Paid {paid} · {left} left": "Abonó {paid} · faltan {left}",
-  "until {date}": "hasta el {date}",
   "Overdue · {date}": "Vencida · {date}",
-  "{names} pays per class in this group.": "{names} paga por clase en este grupo.",
-  "{names} pay per class in this group.": "{names} pagan por clase en este grupo.",
   // Móvil
   "With absences": "Con faltas",
   "To collect {amount}": "Por cobrar {amount}",
@@ -189,4 +178,10 @@ export const TRACKING_TRANSLATIONS = Object.freeze({
     "Las clases se cobran completas: la del {date} cuesta {amount}.",
   "Up {value} vs. {previous}": "Sube {value} vs. {previous}",
   "Down {value} vs. {previous}": "Baja {value} vs. {previous}",
+  "Up to another day…": "Hasta otro día…",
+  "View records": "Ver registros",
+  "View summary": "Ver resumen",
+  "Collect {month}": "Cobrar {month}",
+  "Up to date · {count}": "Al día · {count}",
+  "{amount} paid today · {month}": "Pagó {amount} hoy · {month}",
 });

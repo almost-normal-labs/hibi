@@ -30,7 +30,7 @@ const NAV_ITEMS = [
     icon: CalendarDays,
   },
   { id: "grades", label: "Tracking", href: "/progress", icon: BarChart3 },
-  { id: "settings", label: "Settings", mobileLabel: "Adjustments", href: "/settings", icon: SettingsIcon },
+  { id: "settings", label: "Settings", href: "/settings", icon: SettingsIcon },
 ];
 
 // Each section renders at once when its chunk is already here (see preloadableLazy).
