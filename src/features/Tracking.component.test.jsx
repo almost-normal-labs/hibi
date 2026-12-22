@@ -68,6 +68,21 @@ function trackingState() {
   return state;
 }
 
+/** Sofía left the school owing October's fee. */
+function inactiveWithFee() {
+  const state = trackingState();
+  state.students = state.students.map((student) =>
+    student.id === "s3"
+      ? {
+          ...student,
+          status: "Inactive",
+          billingByGroup: { g2: { mode: "group", joinedOn: "2026-10-01", leftOn: "2026-10-15" } },
+        }
+      : student,
+  );
+  return state;
+}
+
 function Harness({ persistence, openPage, intent = undefined }) {
   const manager = useClassManager({ persistence });
   return (
@@ -219,6 +234,75 @@ describe("Tracking on desktop", () => {
         expect.objectContaining({ groupId: "g2", period: "2026-10", amount: 500, partial: true }),
       ]),
     );
+  });
+
+  it("collects from an inactive student apart from the total, and takes today's payment back", async () => {
+    const user = userEvent.setup();
+    const state = trackingState();
+    state.students = state.students.map((student) =>
+      student.id === "s1" ? { ...student, status: "Inactive" } : student,
+    );
+    const { saved } = setup(state);
+    await user.click(screen.getByRole("tab", { name: "Payments" }));
+    const list = screen.getByRole("complementary", { name: "To collect" });
+    expect(within(list).queryByText("Luna López")).not.toBeInTheDocument();
+    const fold = within(list).getByRole("button", { name: /^Inactive students · 1/ });
+    expect(fold).toHaveTextContent("$150");
+    await user.click(fold);
+    await user.click(within(list).getByRole("button", { name: /^Luna López/ }));
+    expect(screen.getByRole("heading", { name: "Luna López" })).toBeInTheDocument();
+    await user.click(within(list).getByRole("button", { name: "Collect: Luna López" }));
+    const sheet = screen.getByRole("dialog", { name: "Luna López" });
+    await user.click(within(sheet).getByRole("button", { name: "Collect $150" }));
+    await waitFor(() => expect(saved().classLog.find((item) => item.id === "r5").amountPaid).toBe(150));
+    await waitFor(() => expect(within(list).queryByText("Luna López")).not.toBeInTheDocument());
+  });
+
+  it("keeps a fee an inactive student paid today, to take it back", async () => {
+    const user = userEvent.setup();
+    const { saved } = setup(inactiveWithFee());
+    await user.click(screen.getByRole("tab", { name: "Payments" }));
+    const list = screen.getByRole("complementary", { name: "To collect" });
+    await user.click(within(list).getByRole("button", { name: /^Inactive students · 1/ }));
+    await user.click(within(list).getByRole("button", { name: "Collect: Sofía Martín" }));
+    const sheet = screen.getByRole("dialog", { name: "Sofía Martín" });
+    await user.click(within(sheet).getByRole("button", { name: "Collect $1,200" }));
+    await user.click(await within(list).findByRole("button", { name: "Undo" }));
+    await waitFor(() =>
+      expect(saved().students.find((student) => student.id === "s3").monthlyPayments ?? []).toEqual([]),
+    );
+  });
+
+  it("opens the inactive students' fold when an alert names one", () => {
+    setup(inactiveWithFee(), {
+      type: "open-tracking",
+      tab: "payments",
+      spotlight: { kind: "students", ids: ["s3"], key: 1 },
+    });
+    expect(screen.getByRole("button", { name: "Collect: Sofía Martín" })).toBeInTheDocument();
+  });
+
+  it("goes back to the month when a report date replaces a custom range", async () => {
+    const user = userEvent.setup();
+    setup();
+    const period = () => screen.getByRole("combobox", { name: "Report period" });
+    const choose = async (name) => {
+      await user.click(period());
+      await user.click(screen.getByRole("option", { name }));
+    };
+    await choose("Custom range…");
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Custom range" })).getByRole("button", { name: "Apply" }),
+    );
+    expect(period()).toHaveTextContent(/^Range · /);
+    await choose("Up to another day…");
+    const drawer = screen.getByRole("dialog", { name: "Report date" });
+    await waitFor(() => expect(within(drawer).getByRole("combobox", { name: "Report date" })).toBeEnabled());
+    await user.click(within(drawer).getByRole("combobox", { name: "Report date" }));
+    await user.click(screen.getByRole("button", { name: "Monday, October 12, 2026" }));
+    await user.click(within(drawer).getByRole("button", { name: "Apply" }));
+    expect(period()).toHaveTextContent(/^This month · /);
+    expect(screen.getByText(/^Showing figures up to /)).toBeInTheDocument();
   });
 
   it("lands an Inicio alert on the students and fees it named", () => {
@@ -607,5 +691,23 @@ describe("Tracking on mobile", () => {
     await waitFor(() =>
       expect(saved().students.find((student) => student.id === "s3").monthlyPayments ?? []).toEqual([]),
     );
+  });
+
+  it("collects the month picked in the student's sheet, next month's included, and no other", async () => {
+    setCompact(true);
+    const user = userEvent.setup();
+    const { saved } = setup();
+    const payments = () => saved()?.students.find((student) => student.id === "s3").monthlyPayments ?? [];
+    await user.click(screen.getByRole("button", { name: /Sofía Martín/ }));
+    const sheet = await screen.findByRole("dialog", { name: "Sofía Martín" });
+    await user.click(within(sheet).getByRole("button", { name: /^Payments:/ }));
+    await user.click(within(sheet).getByRole("button", { name: "November · Prepa · Pending" }));
+    await user.click(within(sheet).getByRole("button", { name: "Collect November: Sofía Martín" }));
+    // October is owed too: it is offered, unchecked.
+    const collect = screen.getAllByRole("dialog", { name: "Sofía Martín" }).at(-1);
+    expect(within(collect).getByRole("checkbox", { name: /^October/ })).not.toBeChecked();
+    expect(within(collect).getByRole("checkbox", { name: /^November/ })).toBeChecked();
+    await user.click(within(collect).getByRole("button", { name: "Collect $1,200" }));
+    await waitFor(() => expect(payments()).toEqual([expect.objectContaining({ period: "2026-11", amount: 1200 })]));
   });
 });

@@ -348,6 +348,17 @@ describe("a student's list of debts", () => {
     expect(rows.at(-1)).toMatchObject({ period: "2026-11", amount: 800, upcoming: true, canLose: false });
     expect(rows.slice(0, -1).every((item) => !item.upcoming)).toBe(true);
     expect(rows).toHaveLength(without.length + 1);
+    // Next month's too, picked from its stamp in the student's sheet.
+    const december = deriveMonthlyCharges(state, asOf, { through: "2026-12" }).find(
+      (charge) => charge.studentId === "luna" && charge.period === "2026-12",
+    );
+    const ahead = studentDebtRows(state, derive(state, asOf), {
+      studentId: "luna",
+      asOf,
+      upcomingChargeId: december.id,
+    });
+    expect(ahead).toHaveLength(without.length + 1);
+    expect(ahead.at(-1)).toMatchObject({ period: "2026-12", amount: 800, upcoming: true });
   });
 
   it("keeps what was given up, marked, so it can be recovered", () => {

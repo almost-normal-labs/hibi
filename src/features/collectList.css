@@ -154,6 +154,10 @@ s.owe-amount {
   border-top-color: var(--line);
 }
 
+.owe-fold .owe-amount {
+  margin-left: auto;
+}
+
 @media (max-width: 780px), (pointer: coarse) {
   .owe-row .mbtn {
     min-width: 76px;

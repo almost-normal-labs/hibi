@@ -1,4 +1,4 @@
-import { deriveMonthlyCharges, periodOf } from "../domain/monthlyBilling";
+import { deriveMonthlyCharges, nextPeriod, periodOf } from "../domain/monthlyBilling";
 import { isOverdueClassDebt, matchesGroup } from "./homeDashboardModel";
 import { trackingDerived } from "./trackingModel";
 
@@ -25,11 +25,13 @@ export function chargeDebt(charge) {
 /**
  * Everything one student owes or was given up, oldest first: monthly fees already due and classes
  * with a balance. `canLose` holds only for what is overdue, the only debts that can be given up.
- * `upcomingChargeId` also lets in that one fee before its due date (`upcoming`), to be paid early.
+ * `upcomingChargeId` also lets in that one fee before its due date (`upcoming`), to be paid early:
+ * this month's or the next one, the last a student's sheet offers.
  */
 export function studentDebtRows(state, derived, { studentId, asOf, scope = "all", upcomingChargeId = "" }) {
   const groupNames = new Map((state.groups || []).map((group) => [group.id, group.name]));
-  const fees = deriveMonthlyCharges(state, asOf)
+  const through = upcomingChargeId ? { through: nextPeriod(periodOf(asOf)) } : undefined;
+  const fees = deriveMonthlyCharges(state, asOf, through)
     .filter(
       (charge) =>
         charge.studentId === studentId &&

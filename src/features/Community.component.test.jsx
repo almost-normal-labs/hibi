@@ -373,6 +373,26 @@ describe("Community groups", () => {
     });
   });
 
+  it("shows the upcoming payments of a group that starts to charge by month next month", async () => {
+    const user = userEvent.setup();
+    const state = communityState();
+    state.groups[0].billing = {
+      mode: "monthly",
+      monthlyFee: 900,
+      due: { type: "dayOfMonth", day: 5 },
+      effectiveFrom: "2026-11",
+    };
+    setup(state);
+    await user.click(screen.getByRole("tab", { name: "Groups" }));
+    await user.click(screen.getByRole("button", { name: "Open Primaria 5A" }));
+    const open = screen.getByRole("button", { name: /^Upcoming payments/ });
+    expect(open).toHaveTextContent("5 Nov");
+    await user.click(open);
+    const sheet = screen.getByRole("dialog");
+    expect(within(sheet).getByText("Luna López")).toBeInTheDocument();
+    expect(within(sheet).getByText("Diego Soto")).toBeInTheDocument();
+  });
+
   it("lets one student of a monthly group fall due on another day", async () => {
     const user = userEvent.setup();
     const state = communityState();

@@ -287,6 +287,16 @@ export default function Tracking({
     () => (tab === "payments" ? collectCharges(state, asOf, scope) : new Map()),
     [asOf, scope, state, tab],
   );
+  // Inactive students stay out of the figures, but what they owe is still collected here, apart.
+  const inactiveRows = useMemo(
+    () =>
+      tab === "payments"
+        ? trackingStudents(state, derived, range, scope, true).filter(
+            (row) => row.owed > 0 || (charges.get(row.student.id) || []).some((charge) => charge.lastPaidAt === asOf),
+          )
+        : [],
+    [asOf, charges, derived, range, scope, state, tab],
+  );
   const lostActions = useLostPaymentActions(actions);
   const [lostPanel, setLostPanel] = useState("");
   // Payments and marks are dated today, so a report of an earlier day could not show the change.
@@ -295,10 +305,10 @@ export default function Tracking({
     () => (tab === "payments" && studentId ? studentDebtRows(state, derived, { studentId, asOf, scope }) : []),
     [asOf, derived, scope, state, studentId, tab],
   );
-  // «Cobrar» from a row of «Por cobrar»: that student's debts in this scope, with this month's fee
-  // even before it is due (paying early stays possible here).
   // «Por cobrar» shows its first rows; an alert that names someone further down opens it whole.
   const [allDebtors, setAllDebtors] = useState(false);
+  // «Cobrar» from a row of «Por cobrar»: that student's debts in this scope, with this month's fee
+  // even before it is due (paying early stays possible here).
   const [collectFor, setCollectFor] = useState(/** @type {any} */ (null));
   const collectRows = useMemo(
     () =>
@@ -384,7 +394,8 @@ export default function Tracking({
   const viewDetail = plot
     ? null
     : chartViewDetail(view, viewData, focus && typeof selected === "string" ? selected : "", viewContext);
-  const selectedRow = students.find((row) => row.student.id === studentId) || null;
+  const findRow = (id) => [...students, ...inactiveRows].find((row) => row.student.id === id) || null;
+  const selectedRow = findRow(studentId);
 
   const groupChips = [
     { value: "all", label: t("All groups") },
@@ -554,6 +565,7 @@ export default function Tracking({
     });
   const collectListProps = {
     rows: students,
+    inactive: inactiveRows,
     charges,
     owed: kpis.payments.owed,
     asOf,
@@ -795,6 +807,8 @@ export default function Tracking({
             variant="primary"
             onClick={() => {
               setReportDate(dateDraft && dateDraft !== liveDate ? dateDraft : "");
+              // A custom range has its own last day, so this one could not be seen under it.
+              if (period === "custom") setPeriod("month");
               setDateOpen(false);
               reset();
             }}
@@ -870,7 +884,7 @@ export default function Tracking({
               line: owedNote,
             };
     const sheetPoint = sheet?.type === "point" ? metric.points[sheet.index] : null;
-    const sheetStudent = sheet?.type === "student" ? students.find((row) => row.student.id === sheet.id) : null;
+    const sheetStudent = sheet?.type === "student" ? findRow(sheet.id) : null;
     return (
       <div className="page tracking-page is-compact" data-onboarding-tour="tracking">
         <div className="tracking-head">

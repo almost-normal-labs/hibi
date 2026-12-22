@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { useI18n } from "../i18n/index.jsx";
 import { StudentAvatar } from "../components/StudentAvatar";
 import { periodOf } from "../domain/monthlyBilling";
+import { sumMoney } from "../domain/money.js";
 import { formatMoney, formatShortDate, monthLong } from "../utils/displayFormat";
 import { debtSpan, LostIconButton } from "./LostPayments";
 import { chargeDebt } from "./lostPaymentsModel";
@@ -47,11 +48,13 @@ function chargeText(charge, asOf, t, locale) {
 /**
  * «Por cobrar»: the one list of who owes, most first, each with «Cobrar» for everything they owe.
  * «Al día» folds the rest: how their fee stands, an early payment, and what was paid today with «Deshacer».
+ * `inactive` are the inactive students who owe or paid today: a fold of their own, outside the total.
  * `charges` are the fees of `collectCharges`. On a report of an earlier day (`editable` false) it only reads.
  */
 export function CollectList({
   id,
   rows,
+  inactive = [],
   charges,
   owed,
   asOf,
@@ -70,8 +73,12 @@ export function CollectList({
 }) {
   const { t, locale } = useI18n();
   const [settledOpen, setSettledOpen] = useState(false);
+  const [inactiveOpen, setInactiveOpen] = useState(false);
+  // An alert that names an inactive student opens their fold.
+  if (!inactiveOpen && inactive.some((row) => spotlit("students", row.student.id))) setInactiveOpen(true);
   const debtors = rows.filter((row) => row.owed > 0).sort((left, right) => right.owed - left.owed);
   const settled = rows.filter((row) => !(row.owed > 0));
+  const inactiveOwed = sumMoney(inactive, (row) => row.owed);
   const shown = showAll || debtors.length <= limit + 1 ? debtors : debtors.slice(0, limit);
 
   const renderRow = (row) => {
@@ -180,6 +187,19 @@ export function CollectList({
         </button>
       ) : null}
       {settledOpen ? settled.map(renderRow) : null}
+      {inactive.length ? (
+        <button
+          type="button"
+          className="owe-more owe-fold"
+          aria-expanded={inactiveOpen}
+          onClick={() => setInactiveOpen(!inactiveOpen)}
+        >
+          <span>{t("Inactive students · {count}", { count: inactive.length })}</span>
+          {inactiveOwed > 0 ? <b className="owe-amount">{formatMoney(inactiveOwed, locale)}</b> : null}
+          {inactiveOpen ? <ChevronUp aria-hidden="true" /> : <ChevronDown aria-hidden="true" />}
+        </button>
+      ) : null}
+      {inactiveOpen ? inactive.map(renderRow) : null}
       {children}
     </>
   );

@@ -858,13 +858,15 @@ export default function Classes({
   const metaDate = activeSession
     ? `${relative ? `${t(relative.key)}, ` : ""}${formatShortDate(activeSession.classDate, locale)}`
     : "";
+  const activeStatus = activeSession ? classMomentStatus(activeSession, currentDate, currentTime) : "";
+  // Only a class still to be given counts down; one already saved or cancelled says so.
   const startsIn =
     activeSession &&
+    ["Scheduled", "Rescheduled"].includes(activeStatus) &&
     activeSession.classDate === currentDate &&
     minutesOf(activeSession.startTime) > minutesOf(currentTime)
       ? t("in {span}", { span: formatSpan(minutesOf(activeSession.startTime) - minutesOf(currentTime)) })
       : "";
-  const activeStatus = activeSession ? classMomentStatus(activeSession, currentDate, currentTime) : "";
   const look = activeSession ? STATUS_LOOK[activeStatus] : null;
   const recorded = Boolean((activeSession?.rows || []).length);
   const marked = summary ? summary.present + summary.absent : 0;

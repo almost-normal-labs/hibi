@@ -107,7 +107,7 @@ function planNote(plan, debts, t, locale) {
 /**
  * «Cobrar»: every debt of one student in one sheet. All come checked; the amount starts at what the
  * checked ones add up to, and less than that is applied oldest first (see `allocatePayment`).
- * With `only` (a debt's key) just that one comes checked. A fee not due yet is offered unchecked next to
+ * With `only` (a debt's key) just that one comes checked, never another in its place. A fee not due yet is offered unchecked next to
  * what is already owed. `rows` are `studentDebtRows`; lost ones stay out. «Dar un adeudo por perdido…»
  * lists the overdue ones.
  */
@@ -116,7 +116,7 @@ export function CollectSheet({ open, only = "", onClose, studentId, studentName,
   const debts = rows.filter((debt) => !debt.lost);
   const due = debts.some((debt) => !debt.upcoming) ? debts.filter((debt) => !debt.upcoming) : debts;
   const startOff = () => {
-    const on = debts.some((debt) => debt.key === only) ? [only] : due.map((debt) => debt.key);
+    const on = only ? [only] : due.map((debt) => debt.key);
     return new Set(debts.map((debt) => debt.key).filter((key) => !on.includes(key)));
   };
   const [off, setOff] = useState(startOff);

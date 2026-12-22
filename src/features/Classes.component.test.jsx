@@ -524,6 +524,55 @@ describe("recording a class without native dialogs", () => {
   });
 });
 
+describe("today's class on the phone, before its time", () => {
+  function kicker(state) {
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date(`${AS_OF_DATE}T09:50:00`) });
+    const originalMatchMedia = window.matchMedia;
+    Object.defineProperty(window, "matchMedia", {
+      configurable: true,
+      value: vi.fn((query) => ({
+        matches: true,
+        media: query,
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      })),
+    });
+    try {
+      const session = buildClassWorkspaceSessions(state, AS_OF_DATE).find((item) => item.classDate === AS_OF_DATE);
+      renderClasses(state, { intent: { type: "open-class", sessionKey: session.key }, clearIntent: vi.fn() });
+      return document.querySelector(".current-kicker").textContent;
+    } finally {
+      Object.defineProperty(window, "matchMedia", { configurable: true, value: originalMatchMedia });
+      vi.useRealTimers();
+    }
+  }
+
+  it("counts down while it is still to come", () => {
+    expect(kicker(classState())).toContain("in 10 min");
+  });
+
+  it("says it was cancelled instead of counting down", () => {
+    const state = classState();
+    state.classLog = [
+      {
+        id: "c1",
+        classDate: AS_OF_DATE,
+        studentId: "s1",
+        groupId: "g1",
+        startTime: "10:00",
+        hours: 2,
+        classStatus: "Cancelled",
+        attendance: "",
+        scheduleSlotId: "cs1",
+        scheduleOccurrenceDate: AS_OF_DATE,
+      },
+    ];
+    const text = kicker(state);
+    expect(text).toContain("Cancelled");
+    expect(text).not.toContain("in 10 min");
+  });
+});
+
 describe("class notes and the «Not recorded» list", () => {
   it("dates every row that is still waiting to be recorded", () => {
     const state = classState();

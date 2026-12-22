@@ -132,8 +132,8 @@ export function inScope(student, scope) {
   return studentGroupIdsOf(student).includes(scope);
 }
 
-/** Every active student of the scope with their figures for the range. */
-export function trackingStudents(state, derived, range, scope = "all") {
+/** Every active student of the scope with their figures for the range; with `inactive`, the inactive ones. */
+export function trackingStudents(state, derived, range, scope = "all", inactive = false) {
   const derivedRows = trackingDerived(state, derived, range.end)?.classLog || [];
   const assignments = range.start ? assignmentsIn(state, range.start, range.end, scope) : [];
   const debts = new Map(debtsThrough(state, derivedRows, range.end, scope).map((item) => [item.studentId, item]));
@@ -154,7 +154,10 @@ export function trackingStudents(state, derived, range, scope = "all") {
     ...assignments.flatMap((item) => item.grades.map((grade) => grade.studentId)),
   ]);
   return (state.students || [])
-    .filter((student) => student.status !== "Inactive" && (inScope(student, scope) || historicalIds.has(student.id)))
+    .filter(
+      (student) =>
+        (student.status === "Inactive") === inactive && (inScope(student, scope) || historicalIds.has(student.id)),
+    )
     .map((student) => {
       const rows = derivedRows
         .filter(
