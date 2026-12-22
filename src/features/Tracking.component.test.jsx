@@ -303,6 +303,16 @@ describe("Tracking on desktop", () => {
     await user.click(within(drawer).getByRole("button", { name: "Apply" }));
     expect(period()).toHaveTextContent(/^This month · /);
     expect(screen.getByText(/^Showing figures up to /)).toBeInTheDocument();
+    // «Use today» leaves the range too.
+    await choose("Custom range…");
+    await user.click(
+      within(screen.getByRole("dialog", { name: "Custom range" })).getByRole("button", { name: "Apply" }),
+    );
+    expect(period()).toHaveTextContent(/^Range · /);
+    await choose("Up to another day…");
+    await user.click(screen.getByRole("button", { name: "Use today" }));
+    expect(period()).toHaveTextContent(/^This month · /);
+    expect(screen.queryByText(/^Showing figures up to /)).not.toBeInTheDocument();
   });
 
   it("lands an Inicio alert on the students and fees it named", () => {

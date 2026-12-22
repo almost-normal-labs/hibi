@@ -785,6 +785,13 @@ export default function Tracking({
         </button>
       </p>
     ) : null;
+  const applyDate = (date) => {
+    setReportDate(date);
+    // A custom range has its own last day, so this one could not be seen under it.
+    if (period === "custom") setPeriod("month");
+    setDateOpen(false);
+    reset();
+  };
   const dateDrawer = (
     <Drawer
       open={dateOpen}
@@ -794,25 +801,8 @@ export default function Tracking({
       size="compact"
       footer={
         <>
-          <Button
-            onClick={() => {
-              setReportDate("");
-              setDateOpen(false);
-              reset();
-            }}
-          >
-            {t("Use today")}
-          </Button>
-          <Button
-            variant="primary"
-            onClick={() => {
-              setReportDate(dateDraft && dateDraft !== liveDate ? dateDraft : "");
-              // A custom range has its own last day, so this one could not be seen under it.
-              if (period === "custom") setPeriod("month");
-              setDateOpen(false);
-              reset();
-            }}
-          >
+          <Button onClick={() => applyDate("")}>{t("Use today")}</Button>
+          <Button variant="primary" onClick={() => applyDate(dateDraft && dateDraft !== liveDate ? dateDraft : "")}>
             {t("Apply")}
           </Button>
         </>

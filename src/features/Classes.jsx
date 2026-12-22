@@ -701,6 +701,7 @@ export default function Classes({
         })
       : [];
     setSaving(true);
+    const baseline = baselineRef.current;
     try {
       const following = selectPrimaryClassSession(
         sessions.filter((session) => session.key !== activeSession.key),
@@ -717,7 +718,8 @@ export default function Classes({
         ...(following ? { action: { label: "Next class", run: () => openFollowingRef.current?.(following) } } : {}),
       };
       if (await actions.saveProgress({ classRecords, gradeRecords, ...(renewal ? { renewal } : {}) }, notice)) {
-        baselineRef.current = { entries, assessmentOn, assessment, maximum };
+        // The screen may have taken in the saved class already; then its own baseline is the right one.
+        if (baselineRef.current === baseline) baselineRef.current = { entries, assessmentOn, assessment, maximum };
         // Stay on the class just saved, however it was opened; the notice offers the next one.
         setSelectedKey(activeSession.key);
         playHibiSound(classStatus === "Completed" ? "success" : "selection");
