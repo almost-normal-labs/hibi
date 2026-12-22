@@ -1,5 +1,5 @@
 import { useI18n } from "../i18n";
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AlertCircle, Check, ChevronRight, Minus, Plus, X } from "lucide-react";
 import { Button, IconButton } from "./BaseButtons";
 import { Drawer } from "./Drawer";
@@ -74,31 +74,6 @@ export function Switch({ checked, onChange, label, className = "", disabled = fa
       className={`switch ${checked ? "is-on" : ""} ${className}`.trim()}
       onClick={() => onChange(!checked)}
     />
-  );
-}
-
-export function FieldRow({ label, hint = undefined, children, className = "" }) {
-  const labelId = useId();
-  const hintId = useId();
-  return (
-    <div
-      className={`field-row ${className}`.trim()}
-      role="group"
-      aria-labelledby={labelId}
-      aria-describedby={hint ? hintId : undefined}
-    >
-      <span className="field-row-label" id={labelId}>
-        {label}
-      </span>
-      <div>
-        <div className="field-row-control">{children}</div>
-        {hint ? (
-          <div className="field-row-hint" id={hintId}>
-            {hint}
-          </div>
-        ) : null}
-      </div>
-    </div>
   );
 }
 
@@ -351,16 +326,32 @@ export function PaymentChoice({ value = "", name, onChange, disabled = false }) 
   );
 }
 
-/** «$ 90 / h»: an amount with a currency prefix and a unit suffix. */
+/** Digits with one decimal point: «$1,200.50» → «1200.50», «.5» → «0.5». */
+function amountText(text) {
+  const [whole, ...decimals] = text.replace(/[^\d.]/g, "").split(".");
+  return decimals.length ? `${whole || "0"}.${decimals.join("")}` : whole;
+}
+
+/**
+ * «$ 90 / h»: an amount with a currency prefix and a unit suffix. While it is being typed it shows the
+ * text as written: a parent that keeps a number would drop the point of «850.» and turn 850.50 into 85050.
+ */
 export function MoneyInput({ value, onChange, suffix = "", label, className = "", large = false, ...props }) {
+  const [typed, setTyped] = useState("");
+  const typing = typed !== "" && value !== "" && Number(typed) === Number(value);
   return (
     <label className={`money-input ${large ? "is-large" : ""} ${className}`.trim()}>
       <span aria-hidden="true">$</span>
       <input
         inputMode="decimal"
         aria-label={label}
-        value={value}
-        onChange={(event) => onChange(event.target.value.replace(/[^\d.]/g, ""))}
+        value={typing ? typed : value}
+        onChange={(event) => {
+          const text = amountText(event.target.value);
+          setTyped(text);
+          onChange(text);
+        }}
+        onBlur={() => setTyped("")}
         {...props}
       />
       {suffix ? <span aria-hidden="true">{suffix}</span> : null}

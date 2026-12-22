@@ -752,47 +752,6 @@
   }
 }
 
-/* Filas de formulario compactas */
-.field-rows {
-  display: flex;
-  flex-direction: column;
-}
-.field-row {
-  display: grid;
-  grid-template-columns: var(--field-row-label, 150px) minmax(0, 1fr);
-  gap: 8px 16px;
-  align-items: center;
-  min-height: 52px;
-  padding: 8px 0;
-  border-top: 1px solid var(--line-soft);
-}
-.field-row:first-child {
-  border-top: 0;
-}
-.field-row-label {
-  align-self: start;
-  padding-top: 9px;
-  font: 700 13px/18px var(--font-sans);
-  color: var(--sumi-muted);
-}
-.field-row-control {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
-  min-width: 0;
-}
-.field-row-hint {
-  font: 500 13px/18px var(--font-sans);
-  color: var(--sumi-muted);
-}
-.field-row-hint b {
-  color: var(--sumi);
-  font-weight: 700;
-}
-.field-row .segmented button {
-  min-height: 32px;
-}
 .money-input {
   display: inline-flex;
   align-items: center;
@@ -830,16 +789,6 @@
   font: 700 13px/16px var(--font-sans);
   color: var(--sumi);
 }
-@media (max-width: 520px) {
-  .field-row {
-    grid-template-columns: 1fr;
-    gap: 6px;
-  }
-  .field-row-label {
-    padding-top: 0;
-  }
-}
-
 /* Anillo de asistencia */
 .attendance-ring {
   --value: 0%;
@@ -2437,24 +2386,6 @@ body:has(.register-bar) .toast-region {
 }
 .list-row:hover:not(:disabled) .list-row-chev {
   color: var(--sumi);
-}
-
-/* Small menus sit inline with their hint inside a field row. */
-.field-row-control > .select-menu-wrap,
-.billing-adjustment > .select-menu-wrap {
-  flex: 0 0 auto;
-  width: auto;
-}
-.field-row-control > .select-menu-wrap.multi-select {
-  flex: 1 1 auto;
-  width: 100%;
-}
-
-.billing-adjustment .icon-button {
-  width: 32px;
-  height: 32px;
-  min-height: 32px;
-  border: 0;
 }
 
 /* Idioma EN / ES: segmented, as in Acceso and Configuración. */

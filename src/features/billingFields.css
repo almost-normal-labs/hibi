@@ -1,0 +1,236 @@
+/* «Forma de cobro»: how it charges, its price, who pays differently and since when. */
+.billing-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.bf-modes,
+.bf-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.bf-mode {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 72px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--line-control);
+  border-radius: var(--radius-md);
+  background: var(--papel);
+  color: var(--sumi);
+  text-align: left;
+  cursor: pointer;
+}
+
+.bf-mode:hover {
+  background: var(--washi);
+}
+
+.bf-mode[aria-pressed="true"] {
+  border-color: var(--sumi);
+  background: var(--washi);
+  box-shadow: inset 0 0 0 1px var(--sumi);
+}
+
+.bf-mode strong {
+  font: 800 15px/20px var(--font-sans);
+}
+
+.bf-mode span {
+  font: 500 13px/17px var(--font-sans);
+  color: var(--sumi-muted);
+}
+
+.bf-block {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.bf-block .overline {
+  margin: 0;
+}
+
+.bf-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.billing-fields .money-input,
+.editor-price .money-input {
+  display: flex;
+  height: var(--control-height);
+  padding: 0 14px;
+  border-radius: var(--radius-md);
+}
+
+.billing-fields .money-input input,
+.editor-price .money-input input {
+  flex: 1;
+  width: 0;
+  min-width: 0;
+}
+
+.bf-figure {
+  height: var(--control-height);
+  display: flex;
+  align-items: center;
+  font: 800 18px/24px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}
+
+.bf-note {
+  margin: 0;
+  font: 500 13px/18px var(--font-sans);
+  color: var(--sumi-muted);
+}
+
+/* Who pays differently: one line each, open one at a time by hand. */
+.bf-students {
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+}
+
+.bf-student + .bf-student,
+.bf-rate + .bf-rate {
+  border-top: 1px solid var(--line-soft);
+}
+
+.bf-student-head {
+  width: 100%;
+  min-height: 48px;
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) auto 18px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+  color: var(--sumi);
+  text-align: left;
+  cursor: pointer;
+}
+
+.bf-student-head:hover {
+  background: var(--washi);
+}
+
+.bf-student-head strong,
+.bf-rate strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font: 700 14px/18px var(--font-sans);
+}
+
+.bf-student-head > span {
+  font: 600 13px/18px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  color: var(--sumi-muted);
+  text-align: right;
+}
+
+.bf-student-head svg {
+  width: 18px;
+  height: 18px;
+  color: var(--sumi-muted);
+}
+
+.bf-student-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 14px 6px;
+}
+
+.bf-student-body .segmented {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.bf-student-body .segmented button {
+  padding-inline: 4px;
+  white-space: nowrap;
+}
+
+.bf-student-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font: 500 13px/18px var(--font-sans);
+  color: var(--sumi-muted);
+}
+
+.bf-rate {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px 36px;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 6px 8px 14px;
+}
+
+.bf-rate > span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.bf-rate small {
+  font: 500 12px/16px var(--font-sans);
+  color: var(--sumi-muted);
+}
+
+.bf-rate .icon-button {
+  width: 36px;
+  border: 0;
+}
+
+.bf-add .select-trigger {
+  border-style: dashed;
+  color: var(--sumi-muted);
+}
+
+.bf-since .link-button,
+.bf-student-foot .link-button {
+  min-height: 36px;
+}
+
+.bf-since,
+.bf-total {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.bf-since {
+  padding-top: 8px;
+  border-top: 1px solid var(--line-soft);
+  font: 500 14px/20px var(--font-sans);
+  color: var(--sumi-muted);
+}
+
+.bf-total {
+  padding: 12px 16px;
+  border-radius: var(--radius-md);
+  background: var(--washi);
+  font: 700 14px/20px var(--font-sans);
+}
+
+.bf-total small {
+  margin-left: 8px;
+  font: 500 13px/18px var(--font-sans);
+  color: var(--sumi-muted);
+}
+
+.bf-total b {
+  font: 800 20px/24px var(--font-sans);
+  font-variant-numeric: tabular-nums;
+}

@@ -222,7 +222,7 @@ describe("Community students", () => {
     expect(within(drawer).getByText("ID HIBI-001")).toBeInTheDocument();
     expect(within(drawer).queryByRole("radio", { name: "Inactive" })).not.toBeInTheDocument();
     fireEvent.change(within(drawer).getByLabelText(/Full name/), { target: { value: "Nora León" } });
-    await user.click(within(drawer).getByRole("switch", { name: "Individual classes" }));
+    await user.click(within(drawer).getByRole("button", { name: "Individual classes" }));
     fireEvent.change(within(drawer).getByLabelText("Price of their individual classes"), { target: { value: "120" } });
     await user.click(within(drawer).getByRole("button", { name: "Save and add another" }));
     await waitFor(() =>
@@ -314,6 +314,10 @@ describe("Community debts", () => {
   });
 });
 
+/** Chooses how a student of a monthly group pays, in their open row of «Pagan distinto». */
+const choosePays = (user, name, choice) =>
+  user.click(within(screen.getByRole("group", { name: `How ${name} pays` })).getByRole("button", { name: choice }));
+
 describe("Community groups", () => {
   it("changes the group's icon and color from its header, and goes back to its initials", async () => {
     const user = userEvent.setup();
@@ -357,8 +361,7 @@ describe("Community groups", () => {
     expect(screen.getByText(/Diego \$1,200 − \$450 =/)).toBeInTheDocument();
     await user.click(screen.getByRole("combobox", { name: "Different price for a student" }));
     await user.click(screen.getByRole("option", { name: "Luna López" }));
-    await user.click(screen.getByRole("combobox", { name: "How Luna López pays" }));
-    await user.click(screen.getByRole("option", { name: "Per class" }));
+    await choosePays(user, "Luna López", "Per class");
     await user.click(screen.getByRole("button", { name: "Save billing" }));
     await waitFor(() =>
       expect(saved().groups.find((g) => g.id === "g1").billing).toMatchObject({
@@ -408,18 +411,14 @@ describe("Community groups", () => {
     await user.click(screen.getByRole("button", { name: "Edit billing" }));
     await user.click(screen.getByRole("combobox", { name: "Different price for a student" }));
     await user.click(screen.getByRole("option", { name: "Diego Soto" }));
-    await user.click(screen.getByRole("combobox", { name: "How Diego Soto pays" }));
-    await user.click(screen.getByRole("option", { name: "Group fee" }));
+    await choosePays(user, "Diego Soto", "Same fee");
     expect(screen.queryByLabelText("Fee for Diego Soto")).not.toBeInTheDocument();
     await user.click(screen.getByRole("combobox", { name: "When Diego Soto pays" }));
-    await user.click(screen.getByRole("option", { name: "due on day" }));
-    await user.click(screen.getByRole("combobox", { name: "Day Diego Soto pays" }));
-    await user.click(screen.getByRole("option", { name: "20" }));
-    expect(screen.getByText(/^The rest pay \$/)).toBeInTheDocument();
+    await user.click(screen.getByRole("option", { name: "Day 20" }));
+    // Closed, the row still says what is different.
+    expect(screen.getByRole("button", { name: "Diego Soto $900 a month · Day 20" })).toBeInTheDocument();
     // The change starts this month: September keeps the group's due day.
-    expect(
-      screen.getByText("Student changes apply from October; earlier months stay as they were."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Applies from October.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save billing" }));
     await waitFor(() =>
       expect(saved().students.find((s) => s.id === "s2").billingByGroup).toEqual({
@@ -427,6 +426,61 @@ describe("Community groups", () => {
       }),
     );
     expect(saved().groups.find((g) => g.id === "g1").billing.due).toEqual({ type: "dayOfMonth", day: 5 });
+  });
+
+  it("asks since when only once something changed, and never saves a monthly group without its fee", async () => {
+    const user = userEvent.setup();
+    const state = communityState();
+    state.groups[0].billing = {
+      mode: "monthly",
+      monthlyFee: 900,
+      due: { type: "dayOfMonth", day: 5 },
+      effectiveFrom: "2026-10",
+    };
+    state.students[1].billingByGroup = { g1: { mode: "customFee", fee: 700 } };
+    setup(state);
+    await user.click(screen.getByRole("tab", { name: "Groups" }));
+    await user.click(screen.getByRole("button", { name: "Open Primaria 5A" }));
+    await user.click(screen.getByRole("button", { name: "Edit billing" }));
+    const fee = screen.getByLabelText("Monthly fee per student");
+    expect(screen.getByText("Monthly since October")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Applies from" })).not.toBeInTheDocument();
+    fireEvent.change(fee, { target: { value: "1000" } });
+    expect(screen.getByRole("combobox", { name: "Applies from" })).toBeInTheDocument();
+    // Without a fee there is nothing to say about who pays it or since when, and nothing to save.
+    fireEvent.change(fee, { target: { value: "" } });
+    expect(screen.queryByRole("combobox", { name: "Applies from" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Pay differently")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save billing" })).toBeDisabled();
+    fireEvent.change(fee, { target: { value: "900" } });
+    // Taken off the list, the student goes back to the group's fee, and the sheet says from when.
+    await user.click(screen.getByRole("button", { name: "Diego Soto $700 a month" }));
+    await user.click(screen.getByRole("button", { name: "Remove adjustment for Diego Soto" }));
+    expect(screen.getByText(/^Diego Soto pays like the group from October/)).toBeInTheDocument();
+  });
+
+  it("keeps the cents typed key by key and never saves a student's fee left blank as $0", async () => {
+    const user = userEvent.setup();
+    const { saved } = setup();
+    await user.click(screen.getByRole("tab", { name: "Groups" }));
+    await user.click(screen.getByRole("button", { name: "Open Primaria 5A" }));
+    await user.click(screen.getByRole("button", { name: "Edit billing" }));
+    await user.click(screen.getByRole("button", { name: "Monthly" }));
+    const fee = screen.getByLabelText("Monthly fee per student");
+    await user.type(fee, "850.50");
+    expect(fee).toHaveValue("850.50");
+    await user.click(screen.getByRole("combobox", { name: "Different price for a student" }));
+    await user.click(screen.getByRole("option", { name: "Diego Soto" }));
+    const own = screen.getByLabelText("Fee for Diego Soto");
+    await user.clear(own);
+    expect(screen.getByRole("button", { name: "Save billing" })).toBeDisabled();
+    await user.type(own, "700.05");
+    // Closed, the row still says since when it changes.
+    await user.click(screen.getByRole("button", { name: /^Diego Soto \$700/ }));
+    expect(screen.getByRole("button", { name: /^Diego Soto \$700.* · from / })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save billing" }));
+    await waitFor(() => expect(saved().groups.find((g) => g.id === "g1").billing?.monthlyFee).toBe(850.5));
+    expect(saved().students.find((s) => s.id === "s2").billingByGroup.g1).toMatchObject({ fee: 700.05 });
   });
 
   it("says a switch to per class starts next month, after the month already billed monthly", async () => {
@@ -444,16 +498,13 @@ describe("Community groups", () => {
     await user.click(screen.getByRole("button", { name: "Edit billing" }));
     await user.click(screen.getByRole("combobox", { name: "Different price for a student" }));
     await user.click(screen.getByRole("option", { name: "Diego Soto" }));
-    await user.click(screen.getByRole("combobox", { name: "How Diego Soto pays" }));
-    await user.click(screen.getByRole("option", { name: "Per class" }));
-    // October was lived with the fee: only the per-class switch waits, so the general line is gone.
-    expect(screen.getByText("$150 per class attended from November")).toBeInTheDocument();
-    expect(screen.queryByText(/Student changes apply from/)).not.toBeInTheDocument();
+    await choosePays(user, "Diego Soto", "Per class");
+    // October was lived with the fee: only the per-class switch waits.
+    expect(screen.getByRole("button", { name: "Diego Soto $150 per class" })).toBeInTheDocument();
+    expect(screen.getByText("Applies from November.")).toBeInTheDocument();
     await user.click(screen.getByRole("combobox", { name: "Different price for a student" }));
     await user.click(screen.getByRole("option", { name: "Luna López" }));
-    expect(
-      screen.getByText("Student changes apply from October; earlier months stay as they were."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Applies from October.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save billing" }));
     await waitFor(() =>
       expect(saved().students.find((s) => s.id === "s2").billingByGroup).toEqual({
@@ -466,7 +517,9 @@ describe("Community groups", () => {
     // Saved: nothing is pending, so the row no longer names a month.
     await waitFor(() => expect(screen.queryByRole("button", { name: "Save billing" })).not.toBeInTheDocument());
     await user.click(screen.getByRole("button", { name: "Edit billing" }));
-    expect(await screen.findByText("$150 per class attended")).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Diego Soto $150 per class" }));
+    expect(screen.getByRole("button", { name: "Remove adjustment for Diego Soto" })).toBeInTheDocument();
+    expect(screen.queryByText(/^Applies from/)).not.toBeInTheDocument();
   });
 
   it("lets a student added this month with nothing recorded pay per class from this month", async () => {
@@ -477,14 +530,10 @@ describe("Community groups", () => {
     await user.click(screen.getByRole("button", { name: "Edit billing" }));
     await user.click(screen.getByRole("combobox", { name: "Different price for a student" }));
     await user.click(screen.getByRole("option", { name: "Bea Ruiz" }));
-    await user.click(screen.getByRole("combobox", { name: "How Bea Ruiz pays" }));
-    await user.click(screen.getByRole("option", { name: "Per class" }));
+    await choosePays(user, "Bea Ruiz", "Per class");
     // Joining stamped October with a full first month, but nothing shows she lived it paying monthly.
-    expect(screen.getByText("$150 per class attended")).toBeInTheDocument();
-    expect(screen.queryByText(/per class attended from/)).not.toBeInTheDocument();
-    expect(
-      screen.getByText("Student changes apply from October; earlier months stay as they were."),
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Bea Ruiz $150 per class" })).toBeInTheDocument();
+    expect(screen.getByText("Applies from October.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save billing" }));
     await waitFor(() =>
       expect(saved().students.find((s) => s.id === "s5").billingByGroup).toEqual({
@@ -539,10 +588,9 @@ describe("Community groups", () => {
     await user.click(screen.getByRole("button", { name: "Edit billing" }));
     await user.click(screen.getByRole("combobox", { name: "Different price for a student" }));
     await user.click(screen.getByRole("option", { name: "Diego Soto" }));
-    await user.click(screen.getByRole("combobox", { name: "How Diego Soto pays" }));
-    await user.click(screen.getByRole("option", { name: "Per class" }));
+    await choosePays(user, "Diego Soto", "Per class");
     // November is paid already: per class starts after it.
-    expect(screen.getByText("$150 per class attended from December")).toBeInTheDocument();
+    expect(screen.getByText("Applies from December.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Save billing" }));
     await waitFor(() =>
       expect(saved().students.find((s) => s.id === "s2").billingByGroup).toEqual({
@@ -563,9 +611,9 @@ describe("Community groups", () => {
     await user.click(screen.getByRole("button", { name: "Edit billing" }));
     await user.click(screen.getByRole("combobox", { name: "Different price for a student" }));
     await user.click(screen.getByRole("option", { name: "Bea Ruiz" }));
-    await user.click(screen.getByRole("combobox", { name: "How Bea Ruiz pays" }));
-    await user.click(screen.getByRole("option", { name: "Per class" }));
-    await user.click(screen.getByRole("combobox", { name: "Applies from" }));
+    await choosePays(user, "Bea Ruiz", "Per class");
+    await user.click(screen.getByRole("button", { name: "Change the starting month" }));
+    await user.click(screen.getByRole("combobox", { name: "Monthly since" }));
     await user.click(screen.getByRole("option", { name: "September" }));
     expect(
       screen.getByText(
@@ -711,9 +759,8 @@ describe("Community groups", () => {
     await user.click(screen.getByRole("button", { name: "Open Diego Soto" }));
     await user.click(screen.getByRole("button", { name: "Edit student" }));
     const editor = await screen.findByRole("dialog", { name: "Edit student" });
-    await user.click(within(editor).getByRole("button", { name: "Remove Primaria 5A" }));
-    await user.click(within(editor).getByRole("combobox", { name: "Assign groups" }));
-    await user.click(await screen.findByRole("option", { name: /Secundaria/ }));
+    await user.click(within(editor).getByRole("button", { name: "Primaria 5A", pressed: true }));
+    await user.click(within(editor).getByRole("button", { name: "Secundaria", pressed: false }));
     await user.click(within(editor).getByRole("button", { name: "Save student" }));
 
     const sheet = await screen.findByRole("dialog", { name: "To Secundaria" });
@@ -752,9 +799,8 @@ describe("Community groups", () => {
     await user.click(screen.getByRole("button", { name: "Open Diego Soto" }));
     await user.click(screen.getByRole("button", { name: "Edit student" }));
     const editor = await screen.findByRole("dialog", { name: "Edit student" });
-    await user.click(within(editor).getByRole("button", { name: "Remove Primaria 5A" }));
-    await user.click(within(editor).getByRole("combobox", { name: "Assign groups" }));
-    await user.click(await screen.findByRole("option", { name: /Secundaria/ }));
+    await user.click(within(editor).getByRole("button", { name: "Primaria 5A", pressed: true }));
+    await user.click(within(editor).getByRole("button", { name: "Secundaria", pressed: false }));
     persistence.save.mockClear();
     await user.click(within(editor).getByRole("button", { name: "Save student" }));
     const sheet = await screen.findByRole("dialog", { name: "To Secundaria" });
@@ -882,9 +928,10 @@ describe("Community on a phone", () => {
     const billing = () => screen.getAllByRole("dialog").at(-1);
     await user.click(within(billing()).getByRole("combobox", { name: "Precio distinto para un alumno" }));
     await user.click(screen.getByRole("option", { name: "Diego Soto" }));
-    await user.click(within(billing()).getByRole("combobox", { name: "Cómo paga Diego Soto" }));
-    await user.click(screen.getByRole("option", { name: "Por clase" }));
-    expect(within(billing()).getByText("$150 por clase asistida desde noviembre")).toBeInTheDocument();
+    const pays = within(billing()).getByRole("group", { name: "Cómo paga Diego Soto" });
+    await user.click(within(pays).getByRole("button", { name: "Por clase" }));
+    expect(within(billing()).getByText("$150 por clase")).toBeInTheDocument();
+    expect(within(billing()).getByText("Aplica desde noviembre.")).toBeInTheDocument();
     await user.click(within(billing()).getByRole("button", { name: "Guardar cobro" }));
     await waitFor(() =>
       expect(saved().students.find((s) => s.id === "s2").billingByGroup).toEqual({
@@ -906,10 +953,10 @@ describe("Community on a phone", () => {
     const billing = () => screen.getAllByRole("dialog").at(-1);
     await user.click(within(billing()).getByRole("combobox", { name: "Precio distinto para un alumno" }));
     await user.click(screen.getByRole("option", { name: "Bea Ruiz" }));
-    await user.click(within(billing()).getByRole("combobox", { name: "Cómo paga Bea Ruiz" }));
-    await user.click(screen.getByRole("option", { name: "Por clase" }));
-    expect(within(billing()).getByText("$150 por clase asistida")).toBeInTheDocument();
-    expect(within(billing()).queryByText(/por clase asistida desde/)).not.toBeInTheDocument();
+    const pays = within(billing()).getByRole("group", { name: "Cómo paga Bea Ruiz" });
+    await user.click(within(pays).getByRole("button", { name: "Por clase" }));
+    expect(within(billing()).getByText("$150 por clase")).toBeInTheDocument();
+    expect(within(billing()).getByText("Aplica desde octubre.")).toBeInTheDocument();
     await user.click(within(billing()).getByRole("button", { name: "Guardar cobro" }));
     await waitFor(() =>
       expect(saved().students.find((s) => s.id === "s5").billingByGroup.g1).toMatchObject({

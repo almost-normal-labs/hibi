@@ -599,51 +599,6 @@
 }
 
 /* Forma de cobro */
-
-.billing-adjustments {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
-  width: 100%;
-}
-
-.billing-adjustment {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  padding: 6px 0;
-  border-top: 1px dashed var(--line);
-}
-
-.billing-adjustment > b {
-  min-width: 120px;
-  font: 700 14px/18px var(--font-sans);
-}
-
-.billing-adjustment-due {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px;
-}
-
-.billing-adjustment-due > .select-menu-wrap {
-  flex: 0 0 auto;
-  width: auto;
-}
-
-.billing-adjustment .billing-remove {
-  margin-left: auto;
-}
-
-.billing-add .select-trigger {
-  border-style: dashed;
-  color: var(--sumi-muted);
-}
-
 .billing-credits {
   display: flex;
   flex-wrap: wrap;
@@ -656,11 +611,6 @@
   margin-left: 4px;
   color: var(--sumi);
   font-weight: 800;
-}
-
-.billing-total {
-  font: 800 20px/24px var(--font-sans);
-  font-variant-numeric: tabular-nums;
 }
 
 /* Archivado */
@@ -769,48 +719,89 @@
   gap: 16px;
 }
 
-.editor-section {
-  margin: 8px 0 -4px;
-}
-
+.editor-block,
 .schedule-editor {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  container: schedule / inline-size;
 }
 
-.schedule-editor .block-head {
-  margin-bottom: 0;
+.editor-block > .overline,
+.schedule-editor > .overline {
+  margin: 0;
 }
 
-/* Day and time always get their own row; the duration and the remove button go below. The panel
-   (a 480 px drawer) is what matters here, not the viewport, so this is a container query. */
+.editor-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+}
+
+.editor-price {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  align-items: center;
+  gap: 12px;
+}
+
+/* One line per weekly class. Its panel is a 480 px drawer. */
 .schedule-slot {
   display: grid;
-  grid-template-columns: minmax(104px, 1.2fr) minmax(96px, 1fr);
-  gap: 10px;
-  align-items: end;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1fr) 36px;
+  gap: 8px;
+  align-items: center;
 }
 
-.schedule-slot > :nth-child(3) {
-  grid-column: 1;
-  min-width: 0;
+.schedule-slot .icon-button {
+  width: 36px;
+  border: 0;
 }
 
-.schedule-slot > :nth-child(4) {
-  grid-column: 2;
-  justify-self: end;
+/* «4:00 p. m.» fits in a third of the line without the clock. */
+.schedule-slot .time-control .select-lead {
+  display: none;
 }
 
-@container schedule (min-width: 600px) {
+.schedule-slot .duration-stepper {
+  grid-template-columns: 32px minmax(0, 1fr) 32px;
+}
+
+.schedule-add {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1.5px dashed var(--line-control);
+  border-radius: var(--radius-md);
+  background: none;
+  color: var(--sumi);
+  font: 700 14px/20px var(--font-sans);
+  cursor: pointer;
+}
+
+.schedule-add:hover {
+  background: var(--washi);
+}
+
+.schedule-add svg {
+  width: 16px;
+  height: 16px;
+}
+
+@media (max-width: 480px) {
   .schedule-slot {
-    grid-template-columns: minmax(112px, 1.2fr) minmax(104px, 1fr) minmax(168px, 1fr) auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  .schedule-slot > :nth-child(3),
-  .schedule-slot > :nth-child(4) {
-    grid-column: auto;
+  .schedule-slot .icon-button {
+    width: 44px;
+    justify-self: end;
+  }
+
+  .schedule-slot + .schedule-slot {
+    padding-top: 12px;
+    border-top: 1px solid var(--line-soft);
   }
 }
 
@@ -1054,26 +1045,6 @@
     padding-top: 24px;
     border-left: 0;
     border-top: 1px solid var(--line);
-  }
-
-  .billing-fields .field-row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* «próximas» wraps under the selects, where a leading «·» reads as a stray dot. */
-  .billing-sep {
-    display: none;
-  }
-
-  /* The remove button stays on the student's line instead of wrapping alone under the selects. */
-  .billing-adjustment > b {
-    order: -2;
-    flex: 1 0 calc(100% - 52px);
-    min-width: 0;
-  }
-
-  .billing-adjustment .billing-remove {
-    order: -1;
   }
 }
 

@@ -42,7 +42,8 @@ import {
   studentMonths,
   studentRecentClasses,
 } from "./communityModel";
-import { BillingFields, GroupEditor, StudentEditor } from "./CommunityEditors";
+import { BillingFields } from "./BillingFields";
+import { GroupEditor, StudentEditor } from "./CommunityEditors";
 import { groupNamesOf, StudentDetail, StudentSheet } from "./CommunityStudent";
 import {
   ArchiveGroupDialog,
@@ -97,6 +98,13 @@ const NEW_GROUP_BILLING = Object.freeze({
   hourlyRate: null,
   adjustments: {},
 });
+
+/** Monthly with a fee still blank, the group's or a student's own: saving it would charge $0. */
+function missingFee(draft) {
+  if (draft?.mode !== "monthly") return false;
+  const own = Object.values(draft.adjustments || {});
+  return draft.monthlyFee === null || own.some((item) => item.mode === "customFee" && item.fee === null);
+}
 
 /** @param {any} [student] */
 function cloneStudent(student = EMPTY_STUDENT) {
@@ -815,7 +823,6 @@ export default function Community({
         open={Boolean(studentEditor)}
         onClose={closeStudentEditor}
         title={studentEditor?.id ? t("Edit student") : t("Add student")}
-        description={t("Use individual classes, one or many groups, or both.")}
         footer={
           <>
             {/* On the phone ✕ closes it, and three buttons would not fit in one row. */}
@@ -890,7 +897,11 @@ export default function Community({
         footer={
           <>
             <Button onClick={() => closeGroupEditor()}>{t("Cancel")}</Button>
-            <Button variant="primary" onClick={saveGroupEditor} disabled={saving}>
+            <Button
+              variant="primary"
+              onClick={saveGroupEditor}
+              disabled={saving || (!groupEditor?.id && missingFee(newGroupBilling))}
+            >
               {saving ? t("Saving…") : groupEditor?.id ? t("Save group") : t("Create group")}
             </Button>
           </>
@@ -899,14 +910,19 @@ export default function Community({
         {groupEditor ? (
           <GroupEditor draft={groupEditor} setDraft={setGroupEditor} defaultHours={state.settings.defaultClassHours}>
             {groupEditor.id ? null : (
-              <BillingFields
-                draft={newGroupBilling}
-                setDraft={setNewGroupBilling}
-                group={groupEditor}
-                state={state}
-                asOf={asOf}
-                defaultRate={state.settings.hourlyRate}
-              />
+              <section className="editor-block" aria-labelledby="new-group-billing">
+                <h3 className="overline" id="new-group-billing">
+                  {t("Billing")}
+                </h3>
+                <BillingFields
+                  draft={newGroupBilling}
+                  setDraft={setNewGroupBilling}
+                  group={groupEditor}
+                  state={state}
+                  asOf={asOf}
+                  defaultRate={state.settings.hourlyRate}
+                />
+              </section>
             )}
           </GroupEditor>
         ) : null}
@@ -931,13 +947,17 @@ export default function Community({
       <BottomSheet
         open={Boolean(billingDraft && focusGroup)}
         onClose={closeBillingEditor}
-        title={focusGroup?.name || ""}
-        kicker={t("Billing")}
+        title={t("Billing")}
+        description={focusGroup?.name || ""}
         backLabel={compact ? t("Back") : undefined}
         footer={
           <>
             {compact ? null : <Button onClick={closeBillingEditor}>{t("Cancel")}</Button>}
-            <Button variant="primary" onClick={() => saveBilling(focusGroup)} disabled={saving || !billingDirty}>
+            <Button
+              variant="primary"
+              onClick={() => saveBilling(focusGroup)}
+              disabled={saving || !billingDirty || missingFee(billingDraft)}
+            >
               {saving ? t("Saving…") : t("Save billing")}
             </Button>
           </>

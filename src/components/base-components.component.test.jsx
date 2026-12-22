@@ -5,7 +5,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { AttendanceRing, BottomSheet, Field, FieldRow, ListRow, MultiSelect, SelectMenu, Switch } from "./ui";
+import { AttendanceRing, BottomSheet, Field, ListRow, MultiSelect, SelectMenu, Switch } from "./ui";
 import { StudentAvatar, AvatarPicker } from "./StudentAvatar";
 import { I18nProvider, useI18n } from "../i18n";
 import { STUDENT_AVATAR_IDS } from "../domain/constants";
@@ -252,9 +252,7 @@ describe("Hibi base controls", () => {
     const open = vi.fn();
     render(
       <>
-        <FieldRow label="Scope" hint="This session only">
-          <Switch label="Include archived groups" checked={false} onChange={change} />
-        </FieldRow>
+        <Switch label="Include archived groups" checked={false} onChange={change} />
         <ListRow
           avatar={<AttendanceRing value={79.8} />}
           name="Group A"

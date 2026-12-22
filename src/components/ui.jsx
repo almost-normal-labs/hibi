@@ -89,7 +89,6 @@ export {
   TableShell,
   EmptyState,
   Switch,
-  FieldRow,
   ListRow,
   AttendanceRing,
   ConfirmDialog,
