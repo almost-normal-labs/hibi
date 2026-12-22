@@ -15,9 +15,26 @@ let openDrawerCount = 0;
 const dialogStack = [];
 let scrollLock = null;
 
+/**
+ * While a dialog is open the page is held at scroll 0, and that is the position the browser would remember
+ * for it: closing goes back in the history and would leave the reader at the top. The dialog puts the page
+ * back where it was, so the browser must not. It takes over again once that step back is over.
+ */
+function keepScrollOnClose(open) {
+  if (!("scrollRestoration" in window.history)) return;
+  if (open) {
+    window.history.scrollRestoration = "manual";
+    return;
+  }
+  window.setTimeout(() => {
+    if (!openDrawerCount) window.history.scrollRestoration = "auto";
+  }, 100);
+}
+
 function lockDrawerBackground() {
   if (!openDrawerCount) {
     const body = document.body;
+    keepScrollOnClose(true);
     scrollLock = {
       x: window.scrollX,
       y: window.scrollY,
@@ -55,6 +72,7 @@ function unlockDrawerBackground() {
     Object.assign(document.body.style, style);
     window.scrollTo({ left: x, top: y, behavior: "auto" });
     scrollLock = null;
+    keepScrollOnClose(false);
   }
 }
 
@@ -184,7 +202,8 @@ export function Drawer({
       if (ownsHistoryEntry.current) closeOverlayHistory(historyId);
       ownsHistoryEntry.current = false;
       closing.current = false;
-      previousFocus.current?.focus?.();
+      // The page is back where it was: giving the focus back must not scroll to a control out of sight.
+      previousFocus.current?.focus?.({ preventScroll: true });
     };
   }, [historyId, open, requestClose]);
 

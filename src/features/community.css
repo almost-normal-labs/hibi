@@ -277,16 +277,13 @@
 }
 
 /* Side by side: the card follows the reader instead of ending up thousands of pixels above a long list.
-   It is as tall as the window at most and scrolls on its own. */
+   It scrolls with the page, never on its own (see useFollowingCard). */
 @container community-cols (min-width: 840px) {
   .community-page .detail {
     align-self: flex-start;
     position: sticky;
     top: 16px;
-    max-height: calc(100vh - 32px);
-    max-height: calc(100dvh - 32px);
-    overflow-y: auto;
-    overscroll-behavior: contain;
+    --follows-page: 1;
   }
 }
 
@@ -735,6 +732,14 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px 12px;
+}
+
+.editor-switch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 32px;
 }
 
 .editor-price {

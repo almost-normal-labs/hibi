@@ -197,6 +197,27 @@
   color: var(--sumi-muted);
 }
 
+/* The days of the month as a calendar without a month, then the classes: everything at a glance. */
+.bf-due-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 6px;
+}
+
+.bf-due-body .overline {
+  margin: 0;
+}
+
+.bf-due-body .chip-row {
+  gap: 6px;
+}
+
+.bf-due-body .chip-row .chip {
+  flex: 1 0 auto;
+  padding: 0 10px;
+}
+
 .bf-since .link-button,
 .bf-student-foot .link-button {
   min-height: 36px;

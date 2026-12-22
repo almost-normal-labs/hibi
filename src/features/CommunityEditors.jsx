@@ -1,7 +1,17 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 import { useI18n } from "../i18n/index.jsx";
-import { DurationStepper, Field, IconButton, Input, MoneyInput, Select, TextArea } from "../components/ui";
+import {
+  DurationStepper,
+  Field,
+  IconButton,
+  Input,
+  MoneyInput,
+  MultiSelect,
+  Select,
+  Switch,
+  TextArea,
+} from "../components/ui";
 import { AvatarPicker } from "../components/StudentAvatar";
 import { createStableId, DAY_OPTIONS } from "../domain";
 
@@ -13,13 +23,6 @@ export function StudentEditor({ draft, setDraft, groups, defaultRate }) {
   const { t } = useI18n();
   const [codeOpen, setCodeOpen] = useState(false);
   const activeGroups = groups.filter((group) => group.status !== "Inactive" || draft.groupIds.includes(group.id));
-  const toggleGroup = (id) =>
-    setDraft((current) => ({
-      ...current,
-      groupIds: current.groupIds.includes(id)
-        ? current.groupIds.filter((item) => item !== id)
-        : [...current.groupIds, id],
-    }));
   return (
     <form id="student-editor" className="editor-form" onSubmit={(event) => event.preventDefault()}>
       <Field label={t("Full name")} required>
@@ -30,26 +33,29 @@ export function StudentEditor({ draft, setDraft, groups, defaultRate }) {
         <h3 className="overline" id="student-classes-heading">
           {t("Classes")}
         </h3>
-        <div className="chip-row">
-          {activeGroups.map((group) => (
-            <button
-              type="button"
-              className="chip"
-              key={group.id}
-              aria-pressed={draft.groupIds.includes(group.id)}
-              onClick={() => toggleGroup(group.id)}
-            >
-              {group.name}
-            </button>
-          ))}
-          <button
-            type="button"
-            className="chip"
-            aria-pressed={draft.isIndividual}
-            onClick={() => setDraft({ ...draft, isIndividual: !draft.isIndividual })}
-          >
+        <div className="bf-field">
+          <span className="field-label" aria-hidden="true">
+            {t("Groups")}
+          </span>
+          <MultiSelect
+            aria-label={t("Assign groups")}
+            value={draft.groupIds}
+            options={activeGroups.map((group) => ({ value: group.id, label: group.name, meta: group.subject || "" }))}
+            onChange={(groupIds) => setDraft((current) => ({ ...current, groupIds }))}
+            placeholder={t("Choose groups")}
+            emptyMessage={t("No groups match")}
+            variant="group"
+          />
+        </div>
+        <div className="editor-switch">
+          <span className="field-label" aria-hidden="true">
             {t("Individual classes")}
-          </button>
+          </span>
+          <Switch
+            label={t("Individual classes")}
+            checked={draft.isIndividual}
+            onChange={(isIndividual) => setDraft({ ...draft, isIndividual })}
+          />
         </div>
         {draft.isIndividual ? (
           <div className="editor-price">

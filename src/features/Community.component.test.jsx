@@ -222,7 +222,7 @@ describe("Community students", () => {
     expect(within(drawer).getByText("ID HIBI-001")).toBeInTheDocument();
     expect(within(drawer).queryByRole("radio", { name: "Inactive" })).not.toBeInTheDocument();
     fireEvent.change(within(drawer).getByLabelText(/Full name/), { target: { value: "Nora León" } });
-    await user.click(within(drawer).getByRole("button", { name: "Individual classes" }));
+    await user.click(within(drawer).getByRole("switch", { name: "Individual classes" }));
     fireEvent.change(within(drawer).getByLabelText("Price of their individual classes"), { target: { value: "120" } });
     await user.click(within(drawer).getByRole("button", { name: "Save and add another" }));
     await waitFor(() =>
@@ -414,7 +414,13 @@ describe("Community groups", () => {
     await choosePays(user, "Diego Soto", "Same fee");
     expect(screen.queryByLabelText("Fee for Diego Soto")).not.toBeInTheDocument();
     await user.click(screen.getByRole("combobox", { name: "When Diego Soto pays" }));
-    await user.click(screen.getByRole("option", { name: "Day 20" }));
+    // The 28 days and the classes are all in sight, with the day chosen now marked.
+    const due = await screen.findByRole("dialog", { name: "When Diego Soto pays" });
+    expect(within(due).getByRole("button", { name: "Like the group", pressed: true })).toBeInTheDocument();
+    expect(within(due).getAllByRole("button", { name: /^Day \d+$/ })).toHaveLength(28);
+    expect(within(due).getByRole("button", { name: "Last class", pressed: false })).toBeInTheDocument();
+    await user.click(within(due).getByRole("button", { name: "Day 20" }));
+    expect(screen.getByRole("combobox", { name: "When Diego Soto pays" })).toHaveTextContent("Day 20");
     // Closed, the row still says what is different.
     expect(screen.getByRole("button", { name: "Diego Soto $900 a month · Day 20" })).toBeInTheDocument();
     // The change starts this month: September keeps the group's due day.
@@ -759,8 +765,9 @@ describe("Community groups", () => {
     await user.click(screen.getByRole("button", { name: "Open Diego Soto" }));
     await user.click(screen.getByRole("button", { name: "Edit student" }));
     const editor = await screen.findByRole("dialog", { name: "Edit student" });
-    await user.click(within(editor).getByRole("button", { name: "Primaria 5A", pressed: true }));
-    await user.click(within(editor).getByRole("button", { name: "Secundaria", pressed: false }));
+    await user.click(within(editor).getByRole("button", { name: "Remove Primaria 5A" }));
+    await user.click(within(editor).getByRole("combobox", { name: "Assign groups" }));
+    await user.click(await screen.findByRole("option", { name: /Secundaria/ }));
     await user.click(within(editor).getByRole("button", { name: "Save student" }));
 
     const sheet = await screen.findByRole("dialog", { name: "To Secundaria" });
@@ -799,8 +806,9 @@ describe("Community groups", () => {
     await user.click(screen.getByRole("button", { name: "Open Diego Soto" }));
     await user.click(screen.getByRole("button", { name: "Edit student" }));
     const editor = await screen.findByRole("dialog", { name: "Edit student" });
-    await user.click(within(editor).getByRole("button", { name: "Primaria 5A", pressed: true }));
-    await user.click(within(editor).getByRole("button", { name: "Secundaria", pressed: false }));
+    await user.click(within(editor).getByRole("button", { name: "Remove Primaria 5A" }));
+    await user.click(within(editor).getByRole("combobox", { name: "Assign groups" }));
+    await user.click(await screen.findByRole("option", { name: /Secundaria/ }));
     persistence.save.mockClear();
     await user.click(within(editor).getByRole("button", { name: "Save student" }));
     const sheet = await screen.findByRole("dialog", { name: "To Secundaria" });

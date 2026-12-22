@@ -28,7 +28,16 @@ export function AppShell({
   useEffect(() => {
     if (guidedNavigation) return;
     mainRef.current?.focus({ preventScroll: true });
-    if (navigationReason === "push" || navigationReason === "replace")
+    // A dialog leaves its history entry without scroll restoration (see keepScrollOnClose), and new entries
+    // inherit it: every section gets it back, and one reached with Back from there opens at the top.
+    const unrestored =
+      window.history.scrollRestoration === "manual" && !document.body.classList.contains("drawer-open");
+    if (unrestored) window.history.scrollRestoration = "auto";
+    if (
+      navigationReason === "push" ||
+      navigationReason === "replace" ||
+      (unrestored && navigationReason === "popstate")
+    )
       window.scrollTo({ top: 0, left: 0, behavior: "auto" });
   }, [activePage, navigationReason, guidedNavigation]);
 

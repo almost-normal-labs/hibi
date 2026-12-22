@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useId, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, X } from "lucide-react";
 import { useI18n } from "../i18n/index.jsx";
 import { IconButton, MoneyInput, Segmented, Select } from "../components/ui";
+import { PickerPopover } from "../components/PickerPopover";
 import { addDays } from "../domain/dates";
 import { groupBillingFor, periodOf } from "../domain/monthlyBilling";
 import { formatHours, formatMoney, formatShortDate, monthLong } from "../utils/displayFormat";
@@ -23,6 +24,7 @@ const MODES = [
   { value: "monthly", label: "Monthly", detail: "The same fee every month" },
 ];
 const NTH_LABELS = { 1: "1st class", 2: "2nd class", 3: "3rd class", 4: "4th class", last: "Last class" };
+const NTH_SHORT = { 1: "1st", 2: "2nd", 3: "3rd", 4: "4th", last: "Last" };
 const DAYS = Array.from({ length: 28 }, (_, index) => index + 1);
 
 function capitalize(text) {
@@ -34,33 +36,97 @@ function dueLabel(due, t) {
   return due.type === "nthClass" ? t(NTH_LABELS[due.nth]) : t("Day {day}", { day: due.day });
 }
 
-/** When a fee falls due, in one menu: a day of the month or one of its classes. `inherit` adds «Con el grupo» (null). */
-function DueSelect({ due, onChange, label, inherit = false }) {
+/**
+ * When a fee falls due: opens the days of the month as a calendar and, below, one of its classes, all in
+ * sight. `inherit` adds «Con el grupo» (null).
+ */
+function DuePicker({ due, onChange, label, inherit = false }) {
   const { t } = useI18n();
+  const triggerRef = useRef(null);
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const day = due?.type === "dayOfMonth" ? Number(due.day) : 0;
+  const nth = due?.type === "nthClass" ? String(due.nth) : "";
+  const choose = (next) => {
+    onChange(next);
+    setOpen(false);
+  };
+  const moveDay = (event) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[event.key];
+    if (!step) return;
+    event.preventDefault();
+    const days = [...event.currentTarget.children];
+    days[days.indexOf(event.target) + step]?.focus();
+  };
   return (
-    <Select
-      aria-label={label}
-      value={due ? (due.type === "nthClass" ? `class:${due.nth}` : `day:${due.day}`) : ""}
-      onChange={(event) => {
-        const [type, value] = event.target.value.split(":");
-        if (!type) return onChange(null);
-        if (type === "day") return onChange({ type: "dayOfMonth", day: Number(value) });
-        return onChange({ type: "nthClass", nth: value === "last" ? "last" : Number(value) });
-      }}
-    >
-      {inherit ? <option value="">{t("Like the group")}</option> : null}
-      {/* First: after 28 days nobody would find them. */}
-      {["1", "2", "3", "4", "last"].map((nth) => (
-        <option key={nth} value={`class:${nth}`}>
-          {t(NTH_LABELS[nth])}
-        </option>
-      ))}
-      {DAYS.map((day) => (
-        <option key={day} value={`day:${day}`}>
-          {t("Day {day}", { day })}
-        </option>
-      ))}
-    </Select>
+    <span className="select-menu-wrap">
+      <button
+        ref={triggerRef}
+        type="button"
+        role="combobox"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-controls={open ? id : undefined}
+        aria-label={label}
+        className={`select-trigger-hibi select-trigger ${open ? "is-open" : ""}`.trim()}
+        onClick={() => setOpen(!open)}
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+          event.preventDefault();
+          setOpen(true);
+        }}
+      >
+        <span className="select-value">{due ? dueLabel(due, t) : t("Like the group")}</span>
+        <ChevronDown className="select-chevron" aria-hidden="true" />
+      </button>
+      <PickerPopover
+        open={open}
+        onClose={() => setOpen(false)}
+        triggerRef={triggerRef}
+        title={label}
+        className="bf-due"
+      >
+        <div id={id} className="bf-due-body">
+          {inherit ? (
+            <button type="button" className="chip" aria-pressed={!due} onClick={() => choose(null)}>
+              {t("Like the group")}
+            </button>
+          ) : null}
+          <h4 className="overline">{t("Day of the month")}</h4>
+          <div className="date-grid" role="group" aria-label={t("Day of the month")} onKeyDown={moveDay}>
+            {DAYS.map((item) => (
+              <button
+                key={item}
+                type="button"
+                className={`date-day ${item === day ? "is-selected" : ""}`.trim()}
+                aria-label={t("Day {day}", { day: item })}
+                aria-pressed={item === day}
+                data-picker-autofocus={item === day ? "true" : undefined}
+                onClick={() => choose({ type: "dayOfMonth", day: item })}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+          <h4 className="overline">{t("Or on a class")}</h4>
+          <div className="chip-row" role="group" aria-label={t("Or on a class")}>
+            {["1", "2", "3", "4", "last"].map((item) => (
+              <button
+                key={item}
+                type="button"
+                className="chip"
+                aria-label={t(NTH_LABELS[item])}
+                aria-pressed={item === nth}
+                data-picker-autofocus={item === nth ? "true" : undefined}
+                onClick={() => choose({ type: "nthClass", nth: item === "last" ? "last" : Number(item) })}
+              >
+                {t(NTH_SHORT[item])}
+              </button>
+            ))}
+          </div>
+        </div>
+      </PickerPopover>
+    </span>
   );
 }
 
@@ -275,7 +341,7 @@ function StudentTerm({
             ) : (
               /* Monthly payers may fall due on their own day or class instead of the group's. */
               <Labelled label={t("Due")}>
-                <DueSelect
+                <DuePicker
                   inherit
                   due={adjustment.due || null}
                   onChange={(due) => onChange({ ...adjustment, due })}
@@ -397,7 +463,7 @@ export function BillingFields({ draft, setDraft, group, members = [], state, asO
               />
             </Labelled>
             <Labelled label={t("Due")}>
-              <DueSelect
+              <DuePicker
                 due={due}
                 onChange={(next) => setDraft((current) => ({ ...current, due: next }))}
                 label={t("How it falls due")}

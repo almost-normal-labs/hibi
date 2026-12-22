@@ -45,6 +45,7 @@ import {
 import { BillingFields } from "./BillingFields";
 import { GroupEditor, StudentEditor } from "./CommunityEditors";
 import { groupNamesOf, StudentDetail, StudentSheet } from "./CommunityStudent";
+import { useFollowingCard } from "./useFollowingCard";
 import {
   ArchiveGroupDialog,
   ArchivedGroupView,
@@ -373,8 +374,10 @@ export default function Community({
     setSelected({ type, id });
   };
 
-  // After the reader picks someone, make sure the card is on screen. Side by side it is sticky, so this
-  // only acts when the layout is stacked and the card sits below the fold.
+  useFollowingCard(colsRef, `${selected.type}:${selected.id}`);
+
+  // After the reader picks someone, make sure the card is on screen. Side by side it follows the
+  // page, so this mostly acts when the layout is stacked and the card sits below the fold.
   useEffect(() => {
     if (!revealDetail.current) return;
     revealDetail.current = false;
