@@ -199,7 +199,7 @@ export function createDeviceRecoveryStore(indexedDb = globalThis.indexedDB, cryp
 
   async function list(ownerId) {
     const database = await openDatabase();
-    if (!database) return [];
+    if (!database) throw new Error("Encrypted device storage is unavailable in this browser.");
     const transaction = database.transaction(RECOVERY_STORE, "readwrite");
     const done = transactionDone(transaction);
     const store = transaction.objectStore(RECOVERY_STORE);

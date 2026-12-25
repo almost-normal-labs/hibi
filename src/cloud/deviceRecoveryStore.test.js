@@ -260,7 +260,7 @@ describe("device recovery store", () => {
   it("degrades safely when IndexedDB is unavailable", async () => {
     const store = createDeviceRecoveryStore(null);
     await expect(store.capture({ ownerId: "user-1", state: createStarterState(), revision: 1 })).resolves.toBeNull();
-    await expect(store.list("user-1")).resolves.toEqual([]);
+    await expect(store.list("user-1")).rejects.toThrow(/storage is unavailable/);
     await expect(store.load("user-1", "missing")).resolves.toBeNull();
     await expect(store.loadWorkspaceCache("user-1")).resolves.toBeNull();
     await expect(store.listMutations("user-1")).resolves.toEqual([]);
