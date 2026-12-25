@@ -16,7 +16,7 @@ function renderSettings(overrides = {}) {
     importRecords: vi.fn(),
     importJson: vi.fn(),
     clearLegacyLocalData: vi.fn(() => true),
-    listRecoveryPoints: vi.fn(async () => []),
+    listRecoveryPoints: vi.fn(async () => ({ points: [], unavailable: [] })),
     exportRecoveryPoint: vi.fn(),
     restoreRecoveryPoint: vi.fn(),
     resetWorkspace: vi.fn(async () => true),
@@ -130,7 +130,7 @@ describe("Settings privacy actions", () => {
       importRecords: vi.fn(),
       importJson: vi.fn(),
       clearLegacyLocalData: vi.fn(() => true),
-      listRecoveryPoints: vi.fn(async () => []),
+      listRecoveryPoints: vi.fn(async () => ({ points: [], unavailable: [] })),
       exportRecoveryPoint: vi.fn(),
       restoreRecoveryPoint: vi.fn(),
       resetWorkspace: vi.fn(async () => true),
@@ -152,6 +152,31 @@ describe("Settings privacy actions", () => {
     await user.click(screen.getByRole("button", { name: "Start tour" }));
     expect(onOpenOnboarding).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("button", { name: "Guided setup" })).not.toBeInTheDocument();
+  });
+
+  it("says when the recovery copies could not be loaded instead of «there are none»", async () => {
+    const cloudPoint = {
+      id: "cloud-1",
+      source: "encrypted-cloud-snapshot",
+      capturedAt: "2026-10-20T10:00:00.000Z",
+      revision: 7,
+    };
+    const listRecoveryPoints = vi
+      .fn()
+      .mockResolvedValueOnce({ points: [], unavailable: ["cloud"] })
+      .mockResolvedValueOnce({ points: [cloudPoint], unavailable: [] });
+    renderSettings({ actions: { listRecoveryPoints } });
+    openSection("Records and backups");
+    fireEvent.click(screen.getByRole("button", { name: /^Recovery history/ }));
+    const drawer = await screen.findByRole("dialog", { name: "Recovery history" });
+
+    expect(await within(drawer).findByRole("alert")).toHaveTextContent("The cloud copies could not be loaded.");
+    expect(within(drawer).queryByText(/No recovery copies are available yet/)).toBeNull();
+
+    fireEvent.click(within(drawer).getByRole("button", { name: "Try again" }));
+    expect(await within(drawer).findByText(/Cloud snapshot/)).toBeInTheDocument();
+    expect(within(drawer).queryByRole("alert")).toBeNull();
+    expect(within(drawer).queryByText(/Encrypted device copy/)).toBeNull();
   });
 
   it("labels reset as recoverable and requires the RESET phrase", async () => {

@@ -51,6 +51,7 @@ import {
 } from "./settingsModel";
 import "../i18n/screenTranslations.js";
 import "./settings.css";
+import { isCloudRecoveryPoint } from "../cloud/recoveryPoints.js";
 import { importState, MAX_BACKUP_BYTES } from "../domain";
 import { draftChanged, useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import { LanguageToggle, useI18n } from "../i18n";
@@ -91,16 +92,6 @@ const MOBILE_FIELDS = {
     max: 100000,
     step: 10,
     format: (value, locale) => formatMoney(value, locale),
-  },
-  recentProjectionWeeks: {
-    group: "Classes",
-    title: "Projection window",
-    hint: "Weeks of collections used to project the month.",
-    unit: "weeks",
-    min: 1,
-    max: 52,
-    step: 1,
-    format: (value) => String(value),
   },
   lowGradeThreshold: {
     group: "Alerts",
@@ -163,7 +154,7 @@ export default function Settings({
   const [deleteError, setDeleteError] = useState("");
   const [recoveryOpen, setRecoveryOpen] = useState(false);
   const [recoveryLoading, setRecoveryLoading] = useState(false);
-  const [recoveryPoints, setRecoveryPoints] = useState([]);
+  const [recovery, setRecovery] = useState({ points: [], unavailable: [] });
   const [pendingRecovery, setPendingRecovery] = useState(null);
   const [soundsEnabled, setSoundsEnabled] = useState(getHibiSoundsEnabled);
   const { preference: appearance, setPreference: setAppearance } = useAppearance();
@@ -321,9 +312,7 @@ export default function Settings({
     setRecoveryOpen(true);
     setRecoveryLoading(true);
     try {
-      setRecoveryPoints(await actions.listRecoveryPoints());
-    } catch (error) {
-      actions.notify(error?.message || "Recovery history could not be loaded.", "error");
+      setRecovery(await actions.listRecoveryPoints());
     } finally {
       setRecoveryLoading(false);
     }
@@ -686,14 +675,28 @@ export default function Settings({
       >
         {recoveryLoading ? (
           <p>{uiT("Loading recovery history…")}</p>
-        ) : recoveryPoints.length ? (
+        ) : (
           <div className="recovery-list">
-            {recoveryPoints.map((point) => (
+            {recovery.unavailable.length ? (
+              <div className="recovery-row" role="alert">
+                <p>
+                  {recovery.unavailable.length === 2
+                    ? uiT("Recovery history could not be loaded.")
+                    : recovery.unavailable[0] === "cloud"
+                      ? uiT("The cloud copies could not be loaded.")
+                      : uiT("The copies on this device could not be read.")}
+                </p>
+                <Button icon={RotateCcw} onClick={openRecoveryHistory}>
+                  {uiT("Try again")}
+                </Button>
+              </div>
+            ) : null}
+            {recovery.points.map((point) => (
               <article className="recovery-row" key={`${point.source}:${point.id}`}>
                 <div>
                   <strong>{new Date(point.capturedAt).toLocaleString(locale)}</strong>
                   <small>
-                    {point.source === "cloud-snapshot" ? uiT("Cloud snapshot") : uiT("Encrypted device copy")}
+                    {isCloudRecoveryPoint(point) ? uiT("Cloud snapshot") : uiT("Encrypted device copy")}
                     {point.revision !== null && point.revision !== undefined
                       ? uiT(" · revision {p0}", { p0: point.revision })
                       : ""}
@@ -712,9 +715,10 @@ export default function Settings({
                 </div>
               </article>
             ))}
+            {!recovery.points.length && !recovery.unavailable.length ? (
+              <p>{uiT("No recovery copies are available yet. Hibi creates them automatically as you use the app.")}</p>
+            ) : null}
           </div>
-        ) : (
-          <p>{uiT("No recovery copies are available yet. Hibi creates them automatically as you use the app.")}</p>
         )}
       </Drawer>
       <Drawer
@@ -1432,11 +1436,10 @@ export default function Settings({
   const classes = (
     <>
       <h2>{uiT("Class values")}</h2>
-      <p>{uiT("Used when recording new classes and to calculate alerts and projections.")}</p>
+      <p>{uiT("Used when recording new classes and to calculate alerts.")}</p>
       <div className="settings-grid">
         {unitField("defaultClassHours", uiT("Default duration"), uiT("hours"), { step: 0.25 })}
         {unitField("hourlyRateMxn", uiT("Hourly rate"), uiT("MXN / hour"))}
-        {unitField("recentProjectionWeeks", uiT("Projection window"), uiT("weeks"), { min: 1 })}
         {unitField("lowGradeThreshold", uiT("Low grade, below"), uiT("out of 10"), { max: 10, step: 0.5, scale: 10 })}
         {unitField("lowAttendanceThreshold", uiT("Low attendance, below"), "%", { max: 100, scale: 100 })}
       </div>
@@ -1589,10 +1592,9 @@ export default function Settings({
       id: "classes",
       icon: Clock3,
       title: uiT("Class values"),
-      summary: uiT("{hours} · {rate} per hour · projection over {weeks} weeks", {
+      summary: uiT("{hours} · {rate} per hour", {
         hours: formatHours(state.settings.defaultClassHours, locale),
         rate: formatMoney(state.settings.hourlyRate, locale),
-        weeks: state.settings.recentProjectionWeeks,
       }),
       content: classes,
     },
@@ -1648,11 +1650,6 @@ export default function Settings({
             formatHours(state.settings.defaultClassHours, locale),
           )}
           {valueRow("hourlyRateMxn", uiT("Hourly rate"), formatMoney(state.settings.hourlyRate, locale))}
-          {valueRow(
-            "recentProjectionWeeks",
-            uiT("Projection"),
-            uiT("{count} weeks", { count: state.settings.recentProjectionWeeks }),
-          )}
         </section>
         <section className="settings-group">
           <h2 className="overline">{uiT("Alerts")}</h2>

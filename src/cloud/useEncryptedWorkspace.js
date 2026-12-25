@@ -3,6 +3,7 @@ import { createStarterState, needsNewerClient } from "../domain/index.js";
 import { deviceKeyStore, unlockWithPassword, wipeBytes } from "../crypto/index.js";
 import { deviceRecoveryStore } from "./deviceRecoveryStore.js";
 import { encryptedWorkspaceRepository } from "./encryptedWorkspaceRepository.js";
+import { collectRecoveryPoints } from "./recoveryPoints.js";
 import { statusForOutbox } from "./workspaceOutbox.js";
 import { encryptedSyncFailure } from "./encryptedSyncErrors.js";
 import { describeOperation, operationEntityKeys } from "./workspaceMerge.js";
@@ -602,15 +603,14 @@ export function useEncryptedWorkspace(user, cryptoSession, security) {
     [cryptoSession, user.id],
   );
 
-  const listRecoveryPoints = useCallback(async () => {
-    const [cloudPoints, devicePoints] = await Promise.all([
-      encryptedWorkspaceRepository.listSnapshots(user.id).catch(() => []),
-      deviceRecoveryStore.list(user.id).catch(() => []),
-    ]);
-    return [...cloudPoints, ...devicePoints].sort((left, right) =>
-      String(right.capturedAt).localeCompare(String(left.capturedAt)),
-    );
-  }, [user.id]);
+  const listRecoveryPoints = useCallback(
+    () =>
+      collectRecoveryPoints(
+        () => encryptedWorkspaceRepository.listSnapshots(user.id),
+        () => deviceRecoveryStore.list(user.id),
+      ),
+    [user.id],
+  );
 
   const loadRecoveryPoint = useCallback(
     (point) =>

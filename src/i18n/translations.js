@@ -283,17 +283,6 @@ const EXPLICIT_TRANSLATIONS = Object.freeze({
   "Signing out…": "Cerrando sesión…",
   "Forgot password?": "¿Olvidaste tu contraseña?",
   "Back to sign in": "Volver a iniciar sesión",
-  "Create your account": "Crea tu cuenta",
-  "Your students, classes, and payments stay private to you.":
-    "Tus alumnos, clases y pagos permanecen privados para ti.",
-  "Create account": "Crear cuenta",
-  "Create an account": "Crear una cuenta",
-  "New to hibi?": "¿Eres nuevo en hibi?",
-  "Already have an account?": "¿Ya tienes una cuenta?",
-  "Reset your password": "Restablece tu contraseña",
-  "We’ll email you a secure link to choose a new password.":
-    "Te enviaremos por correo un enlace seguro para elegir una contraseña nueva.",
-  "Send reset link": "Enviar enlace de recuperación",
   "Choose a new password": "Elige una contraseña nueva",
   "Use a strong password you haven’t used for this account before.":
     "Usa una contraseña segura que no hayas utilizado antes en esta cuenta.",
@@ -417,7 +406,6 @@ const EXPLICIT_TRANSLATIONS = Object.freeze({
   "Hourly rate (MXN)": "Tarifa por hora (MXN)",
   "Default class hours": "Horas predeterminadas por clase",
   "Recent projection weeks": "Semanas para la proyección reciente",
-  "Recent projection window": "Ventana de proyección reciente",
   "Number of recent weeks": "Número de semanas recientes",
   "Low grade threshold (%)": "Umbral de calificación baja (%)",
   "Low grade threshold": "Umbral de calificación baja",
@@ -949,13 +937,10 @@ const EXPLICIT_TRANSLATIONS = Object.freeze({
   "Manage classroom defaults, reporting dates, language, backup, and privacy.":
     "Administra valores predeterminados, fechas de reportes, idioma, respaldo y privacidad.",
   "Classroom defaults": "Valores predeterminados de clase",
-  "Used when recording classes and calculating alerts and projections.":
-    "Se usan al registrar clases y calcular alertas y proyecciones.",
   "Default duration": "Duración predeterminada",
   hours: "horas",
   "Hourly rate": "Tarifa por hora",
   "MXN / hour": "MXN / hora",
-  "Projection window": "Periodo de proyección",
   weeks: "semanas",
   percent: "por ciento",
   "Selected report month": "Mes del reporte seleccionado",

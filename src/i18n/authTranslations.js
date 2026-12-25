@@ -5,7 +5,6 @@ export const AUTH_TRANSLATIONS = Object.freeze({
   "Payments and pending items always in sight.": "Cobros y pendientes siempre a la vista.",
   "Your data, end-to-end encrypted.": "Tus datos cifrados de extremo a extremo.",
   "or with your email": "o con tu correo",
-  "Forgot it?": "¿La olvidaste?",
   // Menú de la cuenta: el nombre accesible empieza con el estado visible y no lee el correo.
   "{status} · Account menu": "{status} · Menú de la cuenta",
   // Pantalla de cifrado al abrir (WorkspaceEncryptionGate).

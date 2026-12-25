@@ -704,7 +704,6 @@ export function useClassManager({ persistence } = {}) {
         ...stateRef.current.settings,
         hourlyRate: Number(draft.hourlyRateMxn ?? draft.hourlyRate),
         defaultClassHours: Number(draft.defaultClassHours),
-        recentProjectionWeeks: Number(draft.recentProjectionWeeks),
         lowGradeThreshold: Number(draft.lowGradeThreshold),
         lowAttendanceThreshold: Number(draft.lowAttendanceThreshold),
       };
@@ -1583,7 +1582,7 @@ export function useClassManager({ persistence } = {}) {
 
   const listRecoveryPoints = useCallback(async () => {
     const list = persistenceRef.current?.listRecoveryPoints;
-    return typeof list === "function" ? list() : [];
+    return typeof list === "function" ? list() : { points: [], unavailable: [] };
   }, []);
 
   const exportRecoveryPoint = useCallback(

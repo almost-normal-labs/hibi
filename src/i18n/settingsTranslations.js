@@ -1,9 +1,12 @@
 // Spanish copy for Configuración (docs/rediseno-v2).
 export const SETTINGS_TRANSLATIONS = Object.freeze({
   "Settings sections": "Secciones de configuración",
+  "Used when recording new classes and to calculate alerts.":
+    "Se usan al registrar clases nuevas y para calcular las alertas.",
+  "{hours} · {rate} per hour": "{hours} · {rate} por hora",
+  "The cloud copies could not be loaded.": "No se pudieron cargar las copias de la nube.",
+  "The copies on this device could not be read.": "No se pudieron leer las copias de este dispositivo.",
   "Class values": "Valores de clase",
-  "Used when recording new classes and to calculate alerts and projections.":
-    "Se usan al registrar clases nuevas y para calcular alertas y proyecciones.",
   "Low grade, below": "Calificación baja, menor a",
   "Low attendance, below": "Asistencia baja, menor a",
   "With these values": "Con estos valores",
@@ -25,8 +28,6 @@ export const SETTINGS_TRANSLATIONS = Object.freeze({
   Review: "Revisar",
   "No changes to save": "Sin cambios por guardar",
   "Save values": "Guardar valores",
-  "{hours} · {rate} per hour · projection over {weeks} weeks":
-    "{hours} · {rate} por hora · proyección a {weeks} semanas",
   "Guided setup in progress": "Configuración guiada a medias",
   "sounds on": "sonidos activados",
   "sounds off": "sonidos desactivados",
@@ -121,7 +122,6 @@ export const SETTINGS_TRANSLATIONS = Object.freeze({
   "New classes start with this length; each class can still change it.":
     "Las clases nuevas empiezan con esta duración; cada clase puede cambiarla.",
   "The general one. Groups with their own rate do not change.": "La general. Los grupos con tarifa propia no cambian.",
-  "Weeks of collections used to project the month.": "Semanas de cobros con las que se proyecta el mes.",
   "Grades below this value are flagged.": "Las calificaciones menores a este valor se marcan.",
   "Students below this attendance are flagged.": "Se marcan los alumnos por debajo de esta asistencia.",
   "per class": "por clase",
@@ -148,7 +148,6 @@ export const SETTINGS_TRANSLATIONS = Object.freeze({
   "Import choice for {p0}": "Opción de importación para {p0}",
   "{p0} will replace the current workspace data. The current version will be kept in recovery history first.":
     "{p0} reemplazará los datos actuales. La versión actual se guardará primero en el historial de recuperación.",
-  "{count} weeks": "{count} semanas",
   "Account deletion could not load. Check your connection and reload the page.":
     "No se pudo cargar la eliminación de la cuenta. Revisa tu conexión y recarga la página.",
 });

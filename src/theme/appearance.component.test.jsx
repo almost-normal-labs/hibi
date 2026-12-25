@@ -38,7 +38,7 @@ function renderSettings() {
   const actions = {
     updateSettings: vi.fn(async () => true),
     notify: vi.fn(),
-    listRecoveryPoints: vi.fn(async () => []),
+    listRecoveryPoints: vi.fn(async () => ({ points: [], unavailable: [] })),
   };
   return render(
     <I18nProvider>

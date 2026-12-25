@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { advanceWorkspaceVersions } from "./normalizedWorkspace";
 import { deviceRecoveryStore } from "./deviceRecoveryStore";
 import { createOperationId, WorkspaceConflictError, workspaceRepository } from "./workspaceRepository";
+import { collectRecoveryPoints } from "./recoveryPoints";
 import { flushWorkspaceOutbox, statusForOutbox } from "./workspaceOutbox";
 
 export function useCloudWorkspace(user) {
@@ -268,15 +269,14 @@ export function useCloudWorkspace(user) {
 
   const findImportJob = useCallback((fileHash) => workspaceRepository.findImportJob(fileHash, user.id), [user.id]);
 
-  const listRecoveryPoints = useCallback(async () => {
-    const [cloudPoints, devicePoints] = await Promise.all([
-      workspaceRepository.listRecoverySnapshots(user.id).catch(() => []),
-      deviceRecoveryStore.list(user.id).catch(() => []),
-    ]);
-    return [...cloudPoints, ...devicePoints].sort((left, right) =>
-      String(right.capturedAt).localeCompare(String(left.capturedAt)),
-    );
-  }, [user.id]);
+  const listRecoveryPoints = useCallback(
+    () =>
+      collectRecoveryPoints(
+        () => workspaceRepository.listRecoverySnapshots(user.id),
+        () => deviceRecoveryStore.list(user.id),
+      ),
+    [user.id],
+  );
 
   const loadRecoveryPoint = useCallback(
     async (point) => {

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { AUTH_MODES, AuthScreen } from "./auth";
+import { AuthScreen } from "./auth";
 import { cloudAuth, hCaptchaSiteKey, isCloudConfigured, isLocalModeAllowed } from "./cloud/client";
 import { AccountDeletionComplete, CloudConfigurationRequired, CloudLoading } from "./cloud/CloudStates";
 import { useI18n } from "./i18n";
@@ -77,11 +77,10 @@ function AuthenticatedCloudApplication() {
   if (recoveryMode) {
     return (
       <AuthScreen
-        mode={AUTH_MODES.RESET_PASSWORD}
+        resetting
         captchaSiteKey={hCaptchaSiteKey}
         error={bootstrapError}
-        onModeChange={(mode) => {
-          if (mode === AUTH_MODES.RESET_PASSWORD) return;
+        onBack={() => {
           cloudAuth
             .signOut()
             .then(() => setRecoveryMode(false))

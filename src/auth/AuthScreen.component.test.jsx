@@ -30,20 +30,18 @@ describe("AuthScreen", () => {
 
   it("blocks weak account passwords before invoking the API", async () => {
     const user = userEvent.setup();
-    const onSignUp = vi.fn();
+    const onResetPassword = vi.fn();
     render(
       <I18nProvider>
-        <AuthScreen onSignIn={vi.fn()} onSignUp={onSignUp} />
+        <AuthScreen resetting onResetPassword={onResetPassword} />
       </I18nProvider>,
     );
 
-    await user.click(screen.getByRole("button", { name: "Create an account" }));
-    await user.type(screen.getByLabelText("Email address"), "teacher@example.com");
-    await user.type(screen.getByLabelText("Password"), "weak");
+    await user.type(screen.getByLabelText("New password"), "weak");
     await user.type(screen.getByLabelText("Confirm password"), "weak");
-    await user.click(screen.getByRole("button", { name: "Create account" }));
+    await user.click(screen.getByRole("button", { name: "Update password" }));
 
-    expect(onSignUp).not.toHaveBeenCalled();
+    expect(onResetPassword).not.toHaveBeenCalled();
     expect(screen.getByRole("alert")).toHaveTextContent("doesn’t meet all the requirements");
   });
 });

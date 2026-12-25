@@ -29,34 +29,16 @@ function GoogleMark() {
   );
 }
 
-export const AUTH_MODES = Object.freeze({
-  SIGN_IN: "sign-in",
-  SIGN_UP: "sign-up",
-  FORGOT_PASSWORD: "forgot-password",
-  RESET_PASSWORD: "reset-password",
-});
+const SIGN_IN_COPY = {
+  title: "Welcome back",
+  description: "Sign in to continue with your classes.",
+  action: "Sign in",
+};
 
-const MODE_COPY = {
-  [AUTH_MODES.SIGN_IN]: {
-    title: "Welcome back",
-    description: "Sign in to continue with your classes.",
-    action: "Sign in",
-  },
-  [AUTH_MODES.SIGN_UP]: {
-    title: "Create your account",
-    description: "Your students, classes, and payments stay private to you.",
-    action: "Create account",
-  },
-  [AUTH_MODES.FORGOT_PASSWORD]: {
-    title: "Reset your password",
-    description: "We’ll email you a secure link to choose a new password.",
-    action: "Send reset link",
-  },
-  [AUTH_MODES.RESET_PASSWORD]: {
-    title: "Choose a new password",
-    description: "Use a strong password you haven’t used for this account before.",
-    action: "Update password",
-  },
+const RESET_COPY = {
+  title: "Choose a new password",
+  description: "Use a strong password you haven’t used for this account before.",
+  action: "Update password",
 };
 
 const PASSWORD_RULES = [
@@ -84,16 +66,12 @@ function AuthField({
   type = "text",
   value,
   children = undefined,
-  labelAction = undefined,
 }) {
   return (
     <div className="auth-field">
-      <span className="auth-field-head">
-        <label className="auth-field-label" htmlFor={id}>
-          {label}
-        </label>
-        {labelAction}
-      </span>
+      <label className="auth-field-label" htmlFor={id}>
+        {label}
+      </label>
       <span className="auth-control-wrap">
         <Icon aria-hidden="true" size={18} strokeWidth={1.9} />
         <input
@@ -112,7 +90,7 @@ function AuthField({
   );
 }
 
-function PasswordField({ autoComplete, describedBy = undefined, id, label, onChange, value, labelAction = undefined }) {
+function PasswordField({ autoComplete, describedBy = undefined, id, label, onChange, value }) {
   const { t: uiT } = useI18n();
   const [visible, setVisible] = useState(false);
 
@@ -126,7 +104,6 @@ function PasswordField({ autoComplete, describedBy = undefined, id, label, onCha
       onChange={onChange}
       autoComplete={autoComplete}
       describedBy={describedBy}
-      labelAction={labelAction}
     >
       <button
         className="auth-reveal-button"
@@ -164,48 +141,33 @@ function PasswordRequirements({ password, id }) {
  * Async callbacks receive:
  * - onGoogleSignIn()
  * - onSignIn({ email, password, captchaToken })
- * - onSignUp({ email, password, captchaToken })
- * - onForgotPassword({ email, captchaToken })
  * - onResetPassword({ password })
  *
  * A callback may throw, or return { error } / { message } for inline feedback.
  */
 export function AuthScreen({
-  mode: controlledMode = undefined,
-  initialMode = AUTH_MODES.SIGN_IN,
-  defaultEmail = "",
+  resetting = false,
   captchaSiteKey = "",
-  loading = false,
   error = "",
-  success = "",
-  onModeChange = undefined,
+  onBack = undefined,
   onGoogleSignIn = undefined,
   onSignIn = undefined,
-  onSignUp = undefined,
-  onForgotPassword = undefined,
   onResetPassword = undefined,
 }) {
   const { t: uiT, language } = useI18n();
   const { resolvedTheme } = useAppearance();
-  const [internalMode, setInternalMode] = useState(initialMode);
-  const [email, setEmail] = useState(defaultEmail);
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
-  const [submitting, setSubmitting] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [localError, setLocalError] = useState("");
   const [localSuccess, setLocalSuccess] = useState("");
   const [captchaToken, setCaptchaToken] = useState("");
   const captchaRef = useRef(null);
   const formId = useId();
-  const mode = controlledMode ?? internalMode;
-  const copy = MODE_COPY[mode] ?? MODE_COPY[AUTH_MODES.SIGN_IN];
-  const busy = loading || submitting;
-  const needsEmail = mode !== AUTH_MODES.RESET_PASSWORD;
-  const needsPassword = mode !== AUTH_MODES.FORGOT_PASSWORD;
-  const needsStrongPassword = mode === AUTH_MODES.SIGN_UP || mode === AUTH_MODES.RESET_PASSWORD;
-  const needsCaptcha = Boolean(captchaSiteKey) && mode !== AUTH_MODES.RESET_PASSWORD;
+  const copy = resetting ? RESET_COPY : SIGN_IN_COPY;
+  const needsCaptcha = Boolean(captchaSiteKey) && !resetting;
   const messageError = readableMessage(error) || localError;
-  const messageSuccess = readableMessage(success) || localSuccess;
   const passwordRulesMet = PASSWORD_RULES.every((rule) => rule.test(password));
 
   useEffect(() => {
@@ -215,33 +177,20 @@ export function AuthScreen({
     setLocalSuccess("");
     setCaptchaToken("");
     captchaRef.current?.resetCaptcha();
-  }, [mode]);
-
-  useEffect(() => {
-    if (defaultEmail) setEmail(defaultEmail);
-  }, [defaultEmail]);
-
-  const changeMode = (nextMode) => {
-    setInternalMode(nextMode);
-    setPassword("");
-    setConfirmation("");
-    setLocalError("");
-    setLocalSuccess("");
-    onModeChange?.(nextMode);
-  };
+  }, [resetting]);
 
   const handleGoogleSignIn = async () => {
     if (busy || !onGoogleSignIn) return;
     setLocalError("");
     setLocalSuccess("");
-    setSubmitting(true);
+    setBusy(true);
     try {
       const result = await onGoogleSignIn();
       if (result?.error) setLocalError(readableMessage(result.error));
     } catch (submitError) {
       setLocalError(readableMessage(submitError));
     } finally {
-      setSubmitting(false);
+      setBusy(false);
     }
   };
 
@@ -252,12 +201,12 @@ export function AuthScreen({
     setLocalError("");
     setLocalSuccess("");
 
-    if (needsStrongPassword && !passwordRulesMet) {
+    if (resetting && !passwordRulesMet) {
       setLocalError("Your password doesn’t meet all the requirements yet.");
       return;
     }
 
-    if (needsStrongPassword && password !== confirmation) {
+    if (resetting && password !== confirmation) {
       setLocalError("The passwords don’t match.");
       return;
     }
@@ -267,27 +216,16 @@ export function AuthScreen({
       return;
     }
 
-    const handler = {
-      [AUTH_MODES.SIGN_IN]: onSignIn,
-      [AUTH_MODES.SIGN_UP]: onSignUp,
-      [AUTH_MODES.FORGOT_PASSWORD]: onForgotPassword,
-      [AUTH_MODES.RESET_PASSWORD]: onResetPassword,
-    }[mode];
+    const handler = resetting ? onResetPassword : onSignIn;
 
     if (!handler) {
       setLocalError("This action isn’t available right now.");
       return;
     }
 
-    const normalizedEmail = email.trim().toLowerCase();
-    const payload =
-      mode === AUTH_MODES.RESET_PASSWORD
-        ? { password }
-        : mode === AUTH_MODES.FORGOT_PASSWORD
-          ? { email: normalizedEmail, captchaToken }
-          : { email: normalizedEmail, password, captchaToken };
+    const payload = resetting ? { password } : { email: email.trim().toLowerCase(), password, captchaToken };
 
-    setSubmitting(true);
+    setBusy(true);
     try {
       const result = await handler(payload);
       if (result?.error) {
@@ -298,7 +236,7 @@ export function AuthScreen({
     } catch (submitError) {
       setLocalError(readableMessage(submitError));
     } finally {
-      setSubmitting(false);
+      setBusy(false);
       if (needsCaptcha) {
         setCaptchaToken("");
         captchaRef.current?.resetCaptcha();
@@ -340,8 +278,8 @@ export function AuthScreen({
           <div className="auth-language-row">
             <LanguageToggle className="auth-language-toggle" />
           </div>
-          {mode === AUTH_MODES.FORGOT_PASSWORD || mode === AUTH_MODES.RESET_PASSWORD ? (
-            <button className="auth-back-button" type="button" onClick={() => changeMode(AUTH_MODES.SIGN_IN)}>
+          {resetting ? (
+            <button className="auth-back-button" type="button" onClick={onBack}>
               <ArrowLeft aria-hidden="true" size={17} />
               {uiT("Back to sign in")}
             </button>
@@ -357,13 +295,13 @@ export function AuthScreen({
               {uiT(messageError)}
             </div>
           ) : null}
-          {!messageError && messageSuccess ? (
+          {!messageError && localSuccess ? (
             <div id={feedbackId} className="auth-feedback auth-feedback-success" role="status">
-              {uiT(messageSuccess)}
+              {uiT(localSuccess)}
             </div>
           ) : null}
 
-          {mode === AUTH_MODES.SIGN_IN && onGoogleSignIn ? (
+          {!resetting && onGoogleSignIn ? (
             <>
               <button className="auth-google-button" type="button" onClick={handleGoogleSignIn} disabled={busy}>
                 <GoogleMark />
@@ -376,7 +314,7 @@ export function AuthScreen({
           ) : null}
 
           <form className="auth-form" onSubmit={handleSubmit} aria-busy={busy}>
-            {needsEmail ? (
+            {!resetting ? (
               <AuthField
                 id={`${formId}-email`}
                 label={uiT("Email address")}
@@ -385,33 +323,20 @@ export function AuthScreen({
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 autoComplete="email"
-                describedBy={messageError || messageSuccess ? feedbackId : undefined}
+                describedBy={messageError || localSuccess ? feedbackId : undefined}
               />
             ) : null}
 
-            {needsPassword ? (
-              <PasswordField
-                id={`${formId}-password`}
-                label={mode === AUTH_MODES.RESET_PASSWORD ? uiT("New password") : uiT("Password")}
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                autoComplete={mode === AUTH_MODES.SIGN_IN ? "current-password" : "new-password"}
-                describedBy={needsStrongPassword ? requirementsId : undefined}
-                labelAction={
-                  mode === AUTH_MODES.SIGN_IN && onForgotPassword ? (
-                    <button
-                      className="auth-text-button auth-forgot-link"
-                      type="button"
-                      onClick={() => changeMode(AUTH_MODES.FORGOT_PASSWORD)}
-                    >
-                      {uiT("Forgot it?")}
-                    </button>
-                  ) : undefined
-                }
-              />
-            ) : null}
+            <PasswordField
+              id={`${formId}-password`}
+              label={resetting ? uiT("New password") : uiT("Password")}
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete={resetting ? "new-password" : "current-password"}
+              describedBy={resetting ? requirementsId : undefined}
+            />
 
-            {needsStrongPassword ? (
+            {resetting ? (
               <>
                 <PasswordRequirements password={password} id={requirementsId} />
                 <PasswordField
@@ -453,23 +378,6 @@ export function AuthScreen({
               {busy ? uiT("Please wait…") : uiT(copy.action)}
             </button>
           </form>
-
-          {mode === AUTH_MODES.SIGN_IN && onSignUp ? (
-            <p className="auth-switch-copy">
-              {uiT("New to hibi?")}{" "}
-              <button className="auth-text-button" type="button" onClick={() => changeMode(AUTH_MODES.SIGN_UP)}>
-                {uiT("Create an account")}
-              </button>
-            </p>
-          ) : null}
-          {mode === AUTH_MODES.SIGN_UP ? (
-            <p className="auth-switch-copy">
-              {uiT("Already have an account?")}{" "}
-              <button className="auth-text-button" type="button" onClick={() => changeMode(AUTH_MODES.SIGN_IN)}>
-                {uiT("Sign in")}
-              </button>
-            </p>
-          ) : null}
 
           <footer className="auth-legal-links" aria-label={uiT("Legal and support links")}>
             <a href="/privacy.html">{uiT("Privacy")}</a>

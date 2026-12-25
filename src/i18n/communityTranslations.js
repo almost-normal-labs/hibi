@@ -164,7 +164,6 @@ export const COMMUNITY_TRANSLATIONS = Object.freeze({
   "Monthly since {month}": "Mensual desde {month}",
   "Monthly since it started": "Mensual desde el inicio",
   "Change the starting month": "Cambiar el mes de inicio",
-  "Classes a month, roughly": "Clases al mes, aproximadas",
   "Tutor's name": "Nombre del tutor",
   "Tutor's phone": "Teléfono del tutor",
   "Hourly rate": "Tarifa por hora",

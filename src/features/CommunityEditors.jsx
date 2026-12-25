@@ -199,17 +199,6 @@ export function GroupEditor({ draft, setDraft, defaultHours, children = null }) 
           <Plus aria-hidden="true" />
           {t("Add time")}
         </button>
-        {/* Without weekly times, the month's income is estimated from this number. */}
-        {!draft.weeklySchedule.length && draft.id ? (
-          <Field label={t("Classes a month, roughly")}>
-            <Input
-              type="number"
-              min="0"
-              value={draft.plannedSessionsPerMonth}
-              onChange={(event) => setDraft({ ...draft, plannedSessionsPerMonth: Number(event.target.value) })}
-            />
-          </Field>
-        ) : null}
       </section>
       {children}
     </form>

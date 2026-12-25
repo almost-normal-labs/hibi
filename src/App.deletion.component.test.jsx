@@ -13,7 +13,7 @@ vi.mock("./cloud/accountDeletionReceiptStore.js", () => ({
 }));
 vi.mock("./cloud/AccountDeletionRecovery.jsx", () => ({ default: () => <div>Resume saved deletion</div> }));
 vi.mock("./CloudWorkspaceApplication", () => ({ default: () => <div>Workspace encryption</div> }));
-vi.mock("./auth", () => ({ AUTH_MODES: {}, AuthScreen: () => <div>Sign in</div> }));
+vi.mock("./auth", () => ({ AuthScreen: () => <div>Sign in</div> }));
 vi.mock("./i18n", () => ({ useI18n: () => ({}) }));
 vi.mock("./cloud/CloudStates", () => ({ CloudLoading: () => <div>Loading Auth</div> }));
 

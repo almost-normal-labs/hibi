@@ -14,7 +14,7 @@ The recommended free stack is Supabase for authentication/database and Cloudflar
    - Authorized JavaScript origin: `https://usehibi.pages.dev`
    - Authorized redirect URI: the callback URL shown in Supabase **Authentication → Providers → Google**, normally `https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback`
 5. Copy the Google Client ID and Client Secret into the Supabase Google provider settings and enable the provider. Keep the secret only in Google/Supabase dashboards—never in Vite or Cloudflare environment variables.
-6. hibi exposes Google registration and legacy email/password sign-in. It does not expose email registration or password recovery until custom SMTP is configured. The Supabase demonstration mailer is not suitable for public accounts.
+6. hibi exposes Google registration and legacy email/password sign-in. It does not offer email registration or password recovery.
 7. Optionally protect legacy password sign-in with hCaptcha. Set `VITE_HCAPTCHA_SITE_KEY` in the deployed frontend before enabling hCaptcha in Supabase, or password sign-in will be rejected.
 8. Copy the Project URL and the public publishable key. Never use the service-role/secret key in this frontend.
 9. Deploy the administrative deletion function after the database migrations:

@@ -261,11 +261,9 @@ export const SPANISH_COVERAGE = {
   "Sign in to access cloud records.": "Inicia sesión para acceder a los registros en la nube.",
   "The current session could not be loaded.": "No se pudo cargar la sesión actual.",
   "The current account could not be loaded.": "No se pudo cargar la cuenta actual.",
-  "The account could not be created.": "No se pudo crear la cuenta.",
   "The account could not be signed in.": "No se pudo iniciar sesión en la cuenta.",
   "Google sign-in could not be started.": "No se pudo iniciar el acceso con Google.",
   "The account could not be signed out.": "No se pudo cerrar sesión en la cuenta.",
-  "The password-reset email could not be sent.": "No se pudo enviar el correo para restablecer la contraseña.",
   "The password could not be updated.": "No se pudo actualizar la contraseña.",
   "Your saved records have not been replaced. Retry or sign out, then contact support if the problem continues.":
     "Tus registros guardados no se han reemplazado. Vuelve a intentarlo o cierra sesión y contacta a soporte si el problema continúa.",

@@ -17,7 +17,6 @@ export function draftSettings(settings, draft) {
     ...settings,
     hourlyRate: Number(draft.hourlyRateMxn ?? draft.hourlyRate),
     defaultClassHours: Number(draft.defaultClassHours),
-    recentProjectionWeeks: Number(draft.recentProjectionWeeks),
     lowGradeThreshold: Number(draft.lowGradeThreshold),
     lowAttendanceThreshold: Number(draft.lowAttendanceThreshold),
   };

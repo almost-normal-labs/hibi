@@ -117,20 +117,6 @@ export function createAuthService(client = supabase) {
       return data.user ?? null;
     },
 
-    async signUp({ email, password, displayName = "", captchaToken = "" }) {
-      const options = {
-        ...(displayName ? { data: { display_name: displayName.trim() } } : {}),
-        ...(captchaToken ? { captchaToken } : {}),
-      };
-      const { data, error } = await cloud().auth.signUp({
-        email: email.trim(),
-        password,
-        ...(Object.keys(options).length ? { options } : {}),
-      });
-      throwAuthError(error, "The account could not be created.");
-      return data;
-    },
-
     async signIn({ email, password, captchaToken = "" }) {
       const { data, error } = await cloud().auth.signInWithPassword({
         email: email.trim(),
@@ -153,14 +139,6 @@ export function createAuthService(client = supabase) {
     async signOut(options) {
       const { error } = await cloud().auth.signOut(options);
       throwAuthError(error, "The account could not be signed out.");
-    },
-
-    async sendPasswordReset(email, { redirectTo = `${globalThis.location?.origin ?? ""}/`, captchaToken = "" } = {}) {
-      const { error } = await cloud().auth.resetPasswordForEmail(email.trim(), {
-        redirectTo,
-        ...(captchaToken ? { captchaToken } : {}),
-      });
-      throwAuthError(error, "The password-reset email could not be sent.");
     },
 
     async updatePassword(password) {

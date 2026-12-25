@@ -140,6 +140,7 @@ function rateForContext(context, student, group) {
   return resolveHourlyRate(context.state, student, group);
 }
 
+// The one charge rule. `group` is the class's own group: an individual class has none.
 function chargeForContext(context, row, student, group) {
   if (!row?.classDate || !row?.studentId || !row?.classStatus) return null;
   if (row.classStatus === "Cancelled") return 0;
@@ -147,7 +148,7 @@ function chargeForContext(context, row, student, group) {
   if (attendanceBilling(row) !== "billable") return 0;
   // A class a monthly fee covers (even one recorded before the fee started) costs only what was
   // already paid for it, which the fee then discounts.
-  if (monthlyFeeCovers(student, context.groupsById.get(row.groupId), row.classDate, { startedOnly: true }))
+  if (monthlyFeeCovers(student, group, row.classDate, { startedOnly: true }))
     return isDateOnly(row.paymentDate) && row.paymentDate <= context.asOf ? validPaymentAmount(row) : 0;
   if (finiteNumber(row.appliedCharge)) return roundMoney(row.appliedCharge);
   const hours = finiteNumber(row.hours) ? row.hours : context.config.defaultClassHours;
@@ -228,91 +229,33 @@ export function deriveGradeRow(state, row, suppliedContext) {
   };
 }
 
-export function calculateCharge(state, row) {
-  const config = settings(state);
-  if (!row?.classDate || !row?.studentId || !row?.classStatus) return null;
-  if (row.classStatus === "Cancelled") return 0;
-  // Absent and unmarked students are not charged, whatever price the record kept.
-  if (attendanceBilling(row) !== "billable") return 0;
-  const { groups, students } = arrays(state);
-  if (
-    monthlyFeeCovers(
-      students.find((student) => student.id === row.studentId),
-      groups.find((group) => group.id === row.groupId),
-      row.classDate,
-      { startedOnly: true },
-    )
-  )
-    return validPaymentAmount(row);
-  if (finiteNumber(row.appliedCharge)) return roundMoney(row.appliedCharge);
+/** One class on its own, without indexing the whole workspace, under the same rules as the derived rows. */
+function rowContext(state, row, asOfDate) {
+  const { students, groups } = arrays(state);
+  return [
+    { state, config: settings(state), asOf: resolveAsOf(state, asOfDate) },
+    row,
+    findById(students, row?.studentId),
+    findById(groups, row?.groupId),
+  ];
+}
 
-  // Blank hours use the default; an explicit 0 waives the charge.
-  const effectiveHours = finiteNumber(row.hours) ? row.hours : config.defaultClassHours;
-  const hourlyRate = finiteNumber(row.appliedHourlyRate)
-    ? row.appliedHourlyRate
-    : resolveHourlyRate(state, row.studentId, row.groupId);
-  if (!finiteNumber(effectiveHours) || !finiteNumber(hourlyRate)) return null;
-  return roundMoney(effectiveHours * hourlyRate);
+export function calculateCharge(state, row, asOfDate) {
+  return chargeForContext(...rowContext(state, row, asOfDate));
 }
 
 export function calculatePaymentStatus(state, row, asOfDate) {
-  const { students } = arrays(state);
-  const asOf = resolveAsOf(state, asOfDate);
-  if (!row?.classDate || !row?.studentId) return "";
-
-  const student = findById(students, row.studentId);
-  if (!student) return PAYMENT_STATUSES.UNKNOWN_STUDENT;
-
-  const charge = calculateCharge(state, row);
-  const paid = validPaymentAmount(row);
-  const hasPaymentDate = isDateOnly(row.paymentDate);
-
-  if (row.classStatus === "Cancelled") {
-    return paid > 0 ? PAYMENT_STATUSES.REVIEW_CANCELLED : PAYMENT_STATUSES.CANCELLED;
-  }
-  if (attendanceBilling(row) === "unmarked") return PAYMENT_STATUSES.ATTENDANCE_NEEDED;
-  if (charge === 0) {
-    return paid > 0 ? PAYMENT_STATUSES.REVIEW_NO_CHARGE : PAYMENT_STATUSES.NO_CHARGE;
-  }
-  if (classLostAt(student, row.id, asOf) && calculateBalance(state, row, asOf) > 0) return PAYMENT_STATUSES.LOST;
-  if (paid > 0 && !hasPaymentDate) return PAYMENT_STATUSES.DATE_NEEDED;
-  if (hasPaymentDate && paid === 0) return PAYMENT_STATUSES.AMOUNT_NEEDED;
-  if (hasPaymentDate && row.paymentDate > asOf) return PAYMENT_STATUSES.FUTURE_PAYMENT_DATE;
-  if (paid === 0) {
-    return row.classDate > asOf ? PAYMENT_STATUSES.SCHEDULED : PAYMENT_STATUSES.PENDING;
-  }
-  if (finiteNumber(charge) && paid < charge) return PAYMENT_STATUSES.PARTIAL;
-  if (finiteNumber(charge) && paid > charge) return PAYMENT_STATUSES.OVERPAID;
-  if (hasPaymentDate && (row.paymentDate < row.classDate || row.classDate > asOf)) {
-    return PAYMENT_STATUSES.PAID_IN_ADVANCE;
-  }
-  return PAYMENT_STATUSES.PAID;
+  return paymentStatusForContext(...rowContext(state, row, asOfDate));
 }
 
 export function calculateOutstanding(state, row, asOfDate) {
-  const { students } = arrays(state);
-  const asOf = resolveAsOf(state, asOfDate);
-  const balance = calculateBalance(state, row, asOf);
-  return balance > 0 && classLostAt(findById(students, row?.studentId), row.id, asOf) ? 0 : balance;
-}
-
-function calculateBalance(state, row, asOf) {
-  const { students } = arrays(state);
-  if (!row?.classDate || !row?.studentId || !findById(students, row.studentId)) return null;
-
-  const charge = calculateCharge(state, row);
-  if (row.classDate > asOf || row.classStatus === "Cancelled" || charge === 0) return 0;
-  if (!finiteNumber(charge)) return null;
-
-  const recognizedPayment = isDateOnly(row.paymentDate) && row.paymentDate <= asOf ? validPaymentAmount(row) : 0;
-  return moneyDifference(charge, recognizedPayment);
+  return outstandingForContext(...rowContext(state, row, asOfDate));
 }
 
 export function deriveClassLogRow(state, row, asOfDate, suppliedContext) {
   const context = suppliedContext || createDerivationContext(state, asOfDate);
   const student = context.studentsById.get(row?.studentId) ?? null;
   const group = context.groupsById.get(row?.groupId) ?? null;
-  const pricingGroup = group ?? (student ? context.groupsById.get(studentGroupIds(student)[0]) : null);
   const config = context.config;
   const effectiveHours =
     row?.classStatus === "Cancelled" ? 0 : finiteNumber(row?.hours) ? row.hours : config.defaultClassHours;
@@ -329,17 +272,17 @@ export function deriveClassLogRow(state, row, asOfDate, suppliedContext) {
     effectiveHours,
     appliedHourlyRate: finiteNumber(row?.appliedHourlyRate)
       ? row.appliedHourlyRate
-      : rateForContext(context, student, pricingGroup),
-    charge: chargeForContext(context, row, student, pricingGroup),
+      : rateForContext(context, student, group),
+    charge: chargeForContext(context, row, student, group),
     recognizedPaid,
-    paymentStatus: paymentStatusForContext(context, row, student, pricingGroup),
-    outstanding: outstandingForContext(context, row, student, pricingGroup),
-    lostAmount: lostForContext(context, row, student, pricingGroup),
+    paymentStatus: paymentStatusForContext(context, row, student, group),
+    outstanding: outstandingForContext(context, row, student, group),
+    lostAmount: lostForContext(context, row, student, group),
     lostAt: classLostAt(student, row?.id, context.asOf),
   };
 }
 
-function studentMetricsForRows(context, student, gradeRows, logRows, fallbackGroup) {
+function studentMetricsForRows(context, student, gradeRows, logRows) {
   const percentages = gradeRows.map(gradePercentage).filter(finiteNumber);
   const attendanceRows = logRows.filter(
     (row) => row?.classStatus === "Completed" && ["P", "L", "A"].includes(row.attendance),
@@ -348,7 +291,7 @@ function studentMetricsForRows(context, student, gradeRows, logRows, fallbackGro
   const attendance = attendanceRows.length ? attended / attendanceRows.length : null;
   const missingAssignments = gradeRows.filter((row) => row?.workStatus === "Missing").length;
   const outstanding = sumMoney(logRows, (row) =>
-    outstandingForContext(context, row, student, context.groupsById.get(row?.groupId) ?? fallbackGroup),
+    outstandingForContext(context, row, student, context.groupsById.get(row?.groupId) ?? null),
   );
   const paidThroughToday = sumMoney(
     logRows.filter((row) => isDateOnly(row?.paymentDate) && row.paymentDate <= context.asOf),
@@ -392,7 +335,7 @@ export function deriveStudent(state, studentId, asOfDate, suppliedContext) {
   const group = studentGroups[0] ?? null;
   const gradeRows = context.gradesByStudent.get(studentId) || [];
   const logRows = context.logsByStudent.get(studentId) || [];
-  const metrics = studentMetricsForRows(context, student, gradeRows, logRows, group);
+  const metrics = studentMetricsForRows(context, student, gradeRows, logRows);
 
   const derived = {
     ...student,
@@ -431,7 +374,6 @@ export function deriveGroup(state, groupId, asOfDate, suppliedContext) {
       student,
       groupGrades.filter((row) => row?.studentId === student.id),
       groupLog.filter((row) => row?.studentId === student.id),
-      group,
     ),
   );
   const config = context.config;
@@ -515,7 +457,6 @@ export function deriveUnassignedGroup(state, asOfDate, suppliedContext) {
       student,
       unassignedGrades.filter((row) => row?.studentId === student.id),
       groupLog.filter((row) => row?.studentId === student.id),
-      null,
     ),
   );
 
