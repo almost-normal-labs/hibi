@@ -548,6 +548,8 @@ export function normalizeState(input) {
       hours: normalizeOptionalNumber(row?.hours),
       appliedHourlyRate: normalizeOptionalNumber(row?.appliedHourlyRate),
       appliedCharge: normalizeOptionalNumber(row?.appliedCharge),
+      // Keep this field through normalization so the read-only version guard can detect Jornada v3.
+      ...(row?.receipts !== undefined ? { receipts: row.receipts } : {}),
       amountPaid: normalizeOptionalNumber(row?.amountPaid),
       paymentState: PAYMENT_RECORD_STATES.includes(row?.paymentState) ? row.paymentState : "",
       paymentDate: normalizeOptionalText(row?.paymentDate),

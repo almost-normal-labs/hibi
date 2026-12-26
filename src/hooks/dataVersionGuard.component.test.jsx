@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { persistRecipe, useClassManager } from "./useClassManager.js";
 import {
   createStarterState,
+  createSeedState,
   createStudent,
   DATA_VERSION,
   NewerDataVersionError,
@@ -30,6 +31,14 @@ beforeEach(() => {
 });
 
 describe("saving on this device", () => {
+  it("does not replay a queued edit over a newer format on a conflict", async () => {
+    const save = vi.fn().mockRejectedValueOnce({ latestState: newerState() });
+    await expect(
+      persistRecipe({ baseState: legacyState(), recipe: addNote, adapter: { mode: "cloud", save } }),
+    ).rejects.toBeInstanceOf(NewerDataVersionError);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
   it("stamps this build's data version on a local save", async () => {
     const result = await persistRecipe({ baseState: legacyState(), recipe: addNote, adapter: undefined });
     expect(result.state.settings.dataVersion).toBe(DATA_VERSION);
@@ -53,6 +62,40 @@ describe("saving on this device", () => {
 });
 
 describe("the manager in a tab running an older Hibi", () => {
+  it.each(["class", "monthly"])("protects Jornada v3 %s payments before the first edit", async (kind) => {
+    const state = createSeedState();
+    state.settings.dataVersion = 3;
+    if (kind === "class") {
+      const row = state.classLog[0];
+      row.receipts = [{ id: "p", date: row.paymentDate, amount: row.amountPaid, method: row.paymentMethod }];
+    } else {
+      state.students[0].monthlyPayments = [
+        { id: "p", groupId: state.groups[0].id, period: "2026-07", paidAt: "2026-07-01", amount: 80, method: "Card" },
+      ];
+    }
+    await expect(
+      persistRecipe({ baseState: legacyState(), recipe: () => state, adapter: undefined, replace: true }),
+    ).rejects.toBeInstanceOf(NewerDataVersionError);
+    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    const original = JSON.stringify(state);
+    localStorage.setItem(STORAGE_KEY, original);
+    const { result } = renderHook(() => useClassManager());
+    expect(result.current.needsNewerVersion).toBe(true);
+    await act(async () => {
+      expect(await result.current.actions.setNotesDismissed(["owes:a:2026-10-01"])).toBe(false);
+    });
+    expect(localStorage.getItem(STORAGE_KEY)).toBe(original);
+    expect(JSON.parse(serializeState(result.current.state))).toMatchObject(
+      kind === "class"
+        ? { classLog: expect.arrayContaining([expect.objectContaining({ receipts: state.classLog[0].receipts })]) }
+        : {
+            students: expect.arrayContaining([
+              expect.objectContaining({ monthlyPayments: state.students[0].monthlyPayments }),
+            ]),
+          },
+    );
+  });
+
   it("shows records from a newer Hibi but saves nothing", async () => {
     const stored = JSON.stringify(newerState());
     localStorage.setItem(STORAGE_KEY, stored);

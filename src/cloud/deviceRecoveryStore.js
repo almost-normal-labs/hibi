@@ -468,13 +468,30 @@ export function createDeviceRecoveryStore(indexedDb = globalThis.indexedDB, cryp
     keyPromises.delete(ownerId);
   }
 
+  // Sealing happens before the IndexedDB transaction. Keep the original call order
+  // through that work and any reconnect, so an older snapshot cannot win the cache.
+  const pendingStages = new Map();
+  const stageWithRetry = connection.retry(stageMutation);
+  function enqueueStage(input) {
+    const owner = input?.ownerId;
+    const previous = pendingStages.get(owner) || Promise.resolve();
+    const run = () => stageWithRetry(input);
+    const current = previous.then(run, run);
+    pendingStages.set(owner, current);
+    const release = () => {
+      if (pendingStages.get(owner) === current) pendingStages.delete(owner);
+    };
+    current.then(release, release);
+    return current;
+  }
+
   return {
     capture: connection.retry(capture),
     list: connection.retry(list),
     load: connection.retry(load),
     cacheWorkspace: connection.retry(cacheWorkspace),
     loadWorkspaceCache: connection.retry(loadWorkspaceCache),
-    stageMutation: connection.retry(stageMutation),
+    stageMutation: enqueueStage,
     listMutations: connection.retry(listMutations),
     markMutationConflict: connection.retry(markMutationConflict),
     completeMutation: connection.retry(completeMutation),

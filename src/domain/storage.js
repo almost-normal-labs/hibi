@@ -1,5 +1,6 @@
 import { REAL_ROSTER_BACKUP_KEY, REAL_ROSTER_MIGRATION_KEY, STORAGE_KEY } from "./constants.js";
 import { migrateLegacyDemoToStarterState, isExactLegacyDemoState } from "./migrations.js";
+import { assertWritableDataVersion } from "./dataVersion.js";
 import { createStarterState } from "./starterState.js";
 import { assertValidState, DomainValidationError, normalizeState } from "./validation.js";
 
@@ -102,6 +103,7 @@ export function importState(text) {
 }
 
 export function saveState(state, storage = getDefaultStorage(), key = STORAGE_KEY) {
+  assertWritableDataVersion(state);
   const serialized = serializeState(state);
   saveSerializedState(serialized, storage, key);
   return deserializeState(serialized);

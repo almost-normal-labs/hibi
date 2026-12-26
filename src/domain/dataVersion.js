@@ -26,7 +26,18 @@ export function dataVersionOf(state) {
 
 /** Whether a newer build wrote this state, so this build must not save over it. */
 export function needsNewerClient(state, understood = DATA_VERSION) {
-  return dataVersionOf(state) > understood;
+  if (dataVersionOf(state) > understood) return true;
+  // Jornada also wrote v3 before it had a separate version. Even a single dated
+  // receipt must not be collapsed into the last payment by this client.
+  return (
+    understood < 4 &&
+    ((Array.isArray(state?.classLog) && state.classLog.some((row) => row?.receipts !== undefined)) ||
+      (Array.isArray(state?.students) &&
+        state.students.some(
+          (student) =>
+            Array.isArray(student?.monthlyPayments) && student.monthlyPayments.some((p) => p?.method !== undefined),
+        )))
+  );
 }
 
 /** Throws NewerDataVersionError when any of the states was written by a newer build. */
@@ -36,7 +47,7 @@ export function assertWritableDataVersion(...states) {
 
 /** The state stamped with this build's data version (the same object when it already carries it). */
 export function withCurrentDataVersion(state) {
-  if (!state || dataVersionOf(state) === DATA_VERSION) return state;
   assertWritableDataVersion(state);
+  if (!state || dataVersionOf(state) === DATA_VERSION) return state;
   return { ...state, settings: { ...state.settings, dataVersion: DATA_VERSION } };
 }

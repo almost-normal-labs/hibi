@@ -352,6 +352,7 @@ export async function persistRecipe({ baseState, recipe, adapter, replace = fals
     // the newest revision, preserving unrelated changes from another device.
     // Full backup replacement is intentionally never merged automatically.
     if (replace || importMetadata || !error?.latestState || typeof adapter?.save !== "function") throw error;
+    assertWritableDataVersion(error.latestState);
     const latest = canonicalize(error.latestState).state;
     let rebased;
     try {

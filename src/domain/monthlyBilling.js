@@ -318,6 +318,7 @@ export function normalizeMonthlyPayments(value) {
       period: String(item?.period || "").trim(),
       amount: roundMoney(toNumber(item?.amount) ?? 0),
       paidAt: isDateOnly(item?.paidAt) ? item.paidAt : "",
+      ...(item?.method !== undefined ? { method: item.method } : {}),
       ...(typeof item?.recordedAt === "string" && Number.isFinite(Date.parse(item.recordedAt))
         ? { recordedAt: new Date(item.recordedAt).toISOString() }
         : {}),
