@@ -59,6 +59,22 @@ describe("persistence and import/export", () => {
     expect(loadState(storage).settings.hourlyRate).toBe(60);
   });
 
+  it("protects modern backups even after boot falls back to a blank preview", () => {
+    const storage = memoryStorage();
+    const modern = createSeedState();
+    modern.settings.dataVersion = 3;
+    const original = JSON.stringify(modern);
+    storage.setItem(STORAGE_KEY, original);
+    const loaded = safeLoadStateWithMigrations(storage);
+    expect(loaded.error).toBeInstanceOf(DomainValidationError);
+    expect(() => importState(original)).toThrow(/newer version/);
+    expect(() => saveState(loaded.state, storage)).toThrow(/newer version/);
+    expect(storage.getItem(STORAGE_KEY)).toBe(original);
+    delete modern.settings.dataVersion;
+    modern.classLog[0].receipts = [{ id: "partial" }];
+    expect(() => serializeState(modern)).toThrow(/newer version/);
+  });
+
   it("initializes empty live storage with the public-safe starter", () => {
     const storage = memoryStorage();
     const loaded = safeLoadStateWithMigrations(storage);

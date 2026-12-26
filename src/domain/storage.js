@@ -34,8 +34,28 @@ function requireStorage(storage) {
   return storage;
 }
 
+// All three clients use version 1 for the outer JSON document and the same
+// local key. This preview predates the dataVersion guard and newer billing fields.
+function assertPreviewCompatible(state) {
+  if (
+    state?.settings?.dataVersion > 0 ||
+    (Array.isArray(state?.groups) && state.groups.some((group) => group?.renewals || group?.billing)) ||
+    (Array.isArray(state?.classLog) && state.classLog.some((row) => row?.receipts)) ||
+    (Array.isArray(state?.students) && state.students.some((student) =>
+      student?.monthlyPayments || student?.billingByGroup || student?.lostPayments))
+  ) {
+    const message = "Open this workspace in a newer version of Hibi to preserve its payment history.";
+    throw new DomainValidationError(message, {
+      valid: false,
+      errors: [{ path: "settings.dataVersion", code: "newer_data_version", message }],
+      warnings: [],
+    });
+  }
+}
+
 /** Serialize canonical state. Blank optional numbers stay null and zero stays zero. */
 export function serializeState(state, { pretty = false } = {}) {
+  assertPreviewCompatible(state);
   const normalized = normalizeState(state);
   assertValidState(normalized);
   return JSON.stringify(normalized, null, pretty ? 2 : 0);
@@ -66,6 +86,7 @@ export function deserializeState(text) {
     );
   }
 
+  assertPreviewCompatible(parsed);
   const rawValidation = validateState(parsed);
   if (!rawValidation.valid) {
     throw new DomainValidationError("The selected file is not valid class-manager data.", rawValidation);
@@ -85,6 +106,9 @@ export function importState(text) {
 
 export function saveState(state, storage = getDefaultStorage(), key = STORAGE_KEY) {
   const target = requireStorage(storage);
+  // A failed boot can leave the starter visible. A later edit must not replace the original.
+  const previous = target.getItem(key);
+  if (previous !== null) assertPreviewCompatible(JSON.parse(previous));
   const serialized = serializeState(state);
   target.setItem(key, serialized);
   return deserializeState(serialized);
