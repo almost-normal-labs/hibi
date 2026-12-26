@@ -1,3 +1,4 @@
+import { PAYMENT_METHODS } from "../domain/constants.js";
 import { todayDateOnly } from "../domain/dates.js";
 import { useState } from "react";
 import { useI18n } from "../i18n/index.jsx";
@@ -25,6 +26,7 @@ function debtTitle(debt, locale) {
 
 /** «Vencida · 5 may», «Abonó $300 · faltan $500», «Prepa · Pendiente». */
 function debtStatus(debt, t, locale, withGroup) {
+  if (debt.reviewPayment) return t("Check the previous payment and the balance.");
   const group = withGroup ? debt.groupName : "";
   const state =
     debt.kind === "class"
@@ -123,8 +125,8 @@ export function CollectSheet({ open, onClose, studentId, studentName, rows, lost
     }
   }
   const debts = rows.filter((debt) => !debt.lost);
-  const losable = debts.filter((debt) => debt.canLose);
-  const checked = debts.filter((debt) => !off.has(debt.key));
+  const losable = debts.filter((debt) => debt.canLose && !debt.reviewPayment);
+  const checked = debts.filter((debt) => !debt.reviewPayment && !off.has(debt.key));
   const total = sumMoney(checked, (debt) => debt.amount);
   const owed = sumMoney(debts, (debt) => debt.amount);
   const text = typed ?? String(total);
@@ -179,7 +181,7 @@ export function CollectSheet({ open, onClose, studentId, studentName, rows, lost
                   disabled={working}
                   onChange={(e) => setMethod(e.target.value)}
                 >
-                  {["Cash", "Transfer", "Card", "Other"].map((m) => (
+                  {PAYMENT_METHODS.map((m) => (
                     <option key={m} value={m}>
                       {t(m)}
                     </option>
@@ -263,7 +265,7 @@ export function CollectSheet({ open, onClose, studentId, studentName, rows, lost
           </h3>
           <div className="collect-list">
             {shown.map((debt) => {
-              const on = !off.has(debt.key);
+              const on = !debt.reviewPayment && !off.has(debt.key);
               const tone =
                 debt.kind === "monthly" ? (debt.canLose ? "is-bad" : "is-pend") : debt.overdue ? "is-bad" : "";
               return (
@@ -272,7 +274,7 @@ export function CollectSheet({ open, onClose, studentId, studentName, rows, lost
                     type="checkbox"
                     className="collect-check"
                     checked={on}
-                    disabled={working}
+                    disabled={working || debt.reviewPayment}
                     onChange={() => toggle(debt.key)}
                   />
                   <span className="collect-what">
@@ -289,9 +291,57 @@ export function CollectSheet({ open, onClose, studentId, studentName, rows, lost
               {t("Show {count} more", { count: debts.length - shown.length })}
             </button>
           ) : null}
+          <OverdueReminder checked={checked} />
         </>
       )}
     </BottomSheet>
+  );
+}
+
+// Use unpaid balances only. Typing an amount into the payment field does not settle a debt.
+function OverdueReminder({ checked }) {
+  const { t, locale } = useI18n();
+  const [result, setResult] = useState(null);
+  const overdue = checked.filter((debt) => debt.canLose && !debt.upcoming);
+  if (!overdue.length) return null;
+  const lines = overdue.map((debt) => {
+    const label = debt.kind === "monthly" ? t("Monthly fee") : t("Class");
+    const date = debt.kind === "monthly" ? debt.period : debt.date;
+    return [label, date, debt.groupName || t("Individual"), formatMoney(debt.amount, locale)].join(" · ");
+  });
+  const message = [
+    t("Hello! These overdue payments total {amount} MXN.", {
+      amount: formatMoney(
+        sumMoney(overdue, (debt) => debt.amount),
+        locale,
+      ),
+    }),
+    ...lines,
+    t("If you have already paid, please let me know so I can check. Thank you!"),
+  ].join("\n");
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(message);
+      setResult({ message, ok: true });
+    } catch {
+      setResult({ message, ok: false });
+    }
+  };
+  return (
+    <details className="collect-reminder">
+      <summary>{t("Reminder for selected overdue payments")}</summary>
+      <textarea
+        readOnly
+        aria-label={t("Payment reminder")}
+        value={message}
+        rows={5}
+        onFocus={(e) => e.target.select()}
+      />
+      <Button onClick={copy}>{t("Copy reminder")}</Button>
+      <span role="status">
+        {result?.message === message && t(result.ok ? "Reminder copied" : "Select the text and copy it manually.")}
+      </span>
+    </details>
   );
 }
 

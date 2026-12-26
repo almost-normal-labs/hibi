@@ -297,6 +297,19 @@ describe("Jornada · dated receipts", () => {
     });
     expect(manager().state.classLog[0].amountPaid).toBe(225);
   });
+  it.each([CLASS, FEE])("rejects two queued small installments on the same $kind balance", async (debt) => {
+    const { manager } = setup();
+    const save = () => manager().actions.collectDebts([{ ...debt, amount: 10, method: "Cash" }], "Payment");
+    await act(async () => {
+      expect(await Promise.all([save(), save()])).toEqual([true, false]);
+    });
+    await act(async () => {
+      expect(await save()).toBe(true);
+    });
+    expect(paymentsBetween(manager().state, manager().state.classLog, AS_OF, AS_OF).map((p) => p.amount)).toEqual([
+      10, 10,
+    ]);
+  });
   it("persists the date and method of a monthly installment", async () => {
     const { manager, student } = setup();
     await act(async () => {

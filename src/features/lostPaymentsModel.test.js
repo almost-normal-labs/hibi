@@ -312,6 +312,17 @@ describe("old debts", () => {
 });
 
 describe("a student's list of debts", () => {
+  it.each([
+    [50, null],
+    [50, "2026-12-20"],
+    [0, "2026-02-12"],
+  ])("flags inconsistent or future payments before collection (%s, %s)", (amountPaid, paymentDate) => {
+    const state = workspace();
+    Object.assign(state.classLog[0], { amountPaid, paymentDate });
+    const rows = studentDebtRows(state, derive(state), { studentId: "diego", asOf: AS_OF });
+    expect(rows[0]).toMatchObject({ classId: "d-feb", reviewPayment: true });
+  });
+
   it("lists fees and classes oldest first, and only overdue ones can be given up", () => {
     const state = workspace();
     const luna = studentDebtRows(state, derive(state), { studentId: "luna", asOf: AS_OF });
@@ -351,6 +362,17 @@ describe("a student's list of debts", () => {
     expect(rows.at(-1)).toMatchObject({ period: "2026-11", amount: 800, upcoming: true, canLose: false });
     expect(rows.slice(0, -1).every((item) => !item.upcoming)).toBe(true);
     expect(rows).toHaveLength(without.length + 1);
+    // Next month's too, picked from its stamp in the student's sheet.
+    const december = deriveMonthlyCharges(state, asOf, { through: "2026-12" }).find(
+      (charge) => charge.studentId === "luna" && charge.period === "2026-12",
+    );
+    const ahead = studentDebtRows(state, derive(state, asOf), {
+      studentId: "luna",
+      asOf,
+      upcomingChargeId: december.id,
+    });
+    expect(ahead).toHaveLength(without.length + 1);
+    expect(ahead.at(-1)).toMatchObject({ period: "2026-12", amount: 800, upcoming: true });
   });
 
   it("keeps what was given up, marked, so it can be recovered", () => {

@@ -71,3 +71,34 @@ test("Atrás conserva la búsqueda al abrir una ficha desde Pagos", async ({ pag
   await expect(page.locator(".cash-toolbar input")).toHaveValue("Renata");
   await expect(page.locator(".cash-entry")).toHaveCount(1);
 });
+
+test("prepara el recordatorio con el saldo vencido sin cobrar ni enviar", async ({ page }) => {
+  await page.goto("/payments");
+  const before = await read(page);
+  await page.locator(".cash-entry").filter({ hasText: "Renata" }).locator("button.button").click();
+  await page.locator(".collect-input input").fill("30");
+  await page.locator(".collect-reminder summary").click();
+  const draft = page.getByLabel("Recordatorio de pago", { exact: true });
+  await expect(draft).toHaveValue(/Estos pagos vencidos suman \$135 MXN/);
+  await expect(draft).toHaveValue(/2026-11-21/);
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: undefined }));
+  await page.getByRole("button", { name: "Copiar recordatorio" }).click();
+  await expect(page.getByText("Selecciona el texto y cópialo manualmente.")).toBeVisible();
+  await page.locator(".collect-check").first().uncheck();
+  await expect(draft).toHaveCount(0);
+  expect(await read(page)).toEqual(before);
+});
+
+test("Análisis mantiene el periodo de los movimientos en la exportación", async ({ page }) => {
+  await page.goto("/payments");
+  await page.getByRole("button", { name: "Movimientos", exact: true }).click();
+  await page.locator(".cash-toolbar").getByText("Semana", { exact: true }).click();
+  await page.getByRole("button", { name: "Análisis", exact: true }).click();
+  await expect(page).toHaveURL(/progress/);
+  await expect(page.getByRole("button", { name: "Pagos", exact: true })).toHaveAttribute("aria-pressed", "true");
+  const [file] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("button", { name: "Exportar a Excel" }).click(),
+  ]);
+  expect(file.suggestedFilename()).toBe("hibi-payments-2026-12-07-2026-12-12.xls");
+});

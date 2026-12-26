@@ -4,7 +4,7 @@
 
 <h1 align="center">Hibi Jornada</h1>
 
-Esta rama local parte de [Hibi · daa25c1](https://github.com/erickxsan/hibi/commit/daa25c132f54a29db7a77b0b5c57cb5e0c06ecb5). Consulta [la guía de Jornada](docs/JORNADA.md) para abrir la demo, revisar las 21 decisiones y conocer los cambios del formato de datos v3.
+Esta rama local parte de [Hibi · daa25c1](https://github.com/erickxsan/hibi/commit/daa25c132f54a29db7a77b0b5c57cb5e0c06ecb5). Consulta [la guía de Jornada](docs/JORNADA.md) para abrir la demo y [la auditoría de los tres clientes](docs/AUDITORIA-FLUJO.md) antes de intercambiar copias. La versión de datos v4 reúne los abonos de Jornada y los ajustes de mensualidad de Pagos.
 
 <p align="center">
   <strong>La gestión de tus clases, sin el ruido.</strong><br />

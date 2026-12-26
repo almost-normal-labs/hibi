@@ -1,0 +1,369 @@
+﻿.rn {
+  color: var(--sumi);
+  font:
+    500 15px/1.38 "Albert Sans",
+    sans-serif;
+}
+.rn button,
+.rn select,
+.rn input {
+  font: inherit;
+  color: inherit;
+  background: var(--papel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  padding: 9px 12px;
+  min-width: 0;
+  max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.rn button {
+  font-weight: 700;
+  justify-content: center;
+}
+.rn button:hover {
+  background: var(--washi);
+}
+.rn .rn-bar {
+  color: var(--jade-strong);
+  background: var(--jade-soft);
+  font-size: 14px;
+  border: none;
+  padding: 8px 12px;
+  justify-content: flex-start;
+  width: 100%;
+  margin: 5px 0;
+}
+.rn-bar svg:last-child {
+  margin-left: auto;
+}
+.rn dialog {
+  margin: auto;
+  padding: 0;
+  width: min(570px, 96vw);
+  max-width: 96vw;
+  max-height: 94dvh;
+  color: var(--sumi);
+  background: var(--papel);
+  border: none;
+  border-radius: 20px;
+  box-shadow: var(--shadow-overlay);
+  text-align: left;
+}
+.rn dialog[open] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.rn dialog > section {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding: 8px;
+}
+html:has(.rn dialog[open]) {
+  overflow: hidden;
+}
+.rn dialog::backdrop {
+  background: var(--overlay);
+}
+.rn header,
+.rn footer,
+.rn-between,
+.rn-person,
+.rn-person > span:last-child,
+.rn-dates {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.rn header,
+.rn footer {
+  padding: 16px 24px;
+  background: var(--papel);
+  flex-shrink: 0;
+  z-index: 2;
+}
+.rn header {
+  top: 0;
+  border-bottom: 1px solid var(--line);
+}
+.rn header button {
+  border: none;
+  padding: 6px;
+}
+.rn header small {
+  color: var(--sumi-muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: 750;
+}
+.rn h2 {
+  font: 400 23px/1.3 "Dela Gothic One";
+  margin: 4px 0 0;
+}
+.rn h3,
+.rn label {
+  font: 750 15px/1.35 "Albert Sans";
+  margin: 13px 0 7px;
+  display: block;
+}
+.rn section {
+  padding: 4px 24px 14px;
+}
+.rn footer {
+  bottom: 0;
+  border-top: 1px solid var(--line);
+  justify-content: flex-end;
+  padding-block: 13px;
+}
+.rn footer button {
+  min-height: 44px;
+  padding-inline: 18px;
+}
+.rn .rn-main {
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  border: none;
+}
+.rn .rn-main:hover {
+  background: var(--accent-fill-hover);
+}
+.rn-grid,
+.rn-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.rn-pair {
+  margin: 6px 0;
+  align-items: end;
+}
+.rn-grid button {
+  justify-content: flex-start;
+  min-height: 43px;
+}
+.rn .rn-grid [aria-pressed="true"] {
+  background: var(--bermellon-soft);
+  border-color: var(--bermellon);
+  color: var(--bermellon-ink);
+}
+.rn-choice {
+  display: flex;
+  gap: 3px;
+  background: var(--kraft);
+  padding: 4px;
+  border-radius: 12px;
+  flex-wrap: wrap;
+}
+.rn-choice button {
+  flex: auto;
+  padding: 7px 6px;
+  background: transparent;
+  border: none;
+  font-size: 14px;
+}
+.rn-choice [aria-pressed="true"] {
+  background: var(--papel);
+  box-shadow: var(--shadow-control);
+}
+.rn .rn-note {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  background: var(--jade-soft);
+  color: var(--jade-strong);
+  padding: 11px 14px;
+  border-radius: 12px;
+  margin: 12px 0 6px;
+  font-size: 14px;
+}
+.rn .rn-link {
+  color: var(--bermellon-ink);
+  font-size: 14px;
+  padding: 9px 4px;
+  border: 0;
+  margin-top: 5px;
+}
+.rn .rn-line {
+  padding: 8px 0;
+  border: 0;
+  border-top: 1px solid var(--line-soft);
+  border-radius: 0;
+  width: 100%;
+  font-size: 14px;
+}
+.rn .rn-person {
+  justify-content: space-between;
+  text-align: left;
+  padding: 12px 0;
+  font-size: 15px;
+}
+.rn-person small {
+  display: block;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--sumi-muted);
+  margin-top: 3px;
+}
+.rn-dates {
+  color: var(--sumi-muted);
+}
+.rn-dates b {
+  color: var(--jade-strong);
+}
+.rn input:not([type="checkbox"]),
+.rn select {
+  width: 100%;
+  margin-top: 5px;
+  min-height: 40px;
+  font-weight: 500;
+}
+.rn input[type="checkbox"] {
+  accent-color: var(--bermellon);
+  width: 17px;
+  height: 17px;
+  vertical-align: middle;
+}
+.rn [role="alert"] {
+  color: var(--bermellon-ink);
+}
+@media (max-width: 600px) {
+  .rn dialog {
+    width: 100vw;
+    max-width: 100vw;
+    max-height: 95dvh;
+    margin: auto 0 0;
+    border-radius: 18px 18px 0 0;
+  }
+  .rn header,
+  .rn section,
+  .rn footer {
+    padding-inline: 15px;
+  }
+  .rn h2 {
+    font-size: 20px;
+  }
+  .rn-grid button,
+  .rn-choice button,
+  .rn .rn-link {
+    font-size: 13px;
+    padding: 8px 5px;
+  }
+  .rn-grid svg {
+    flex-shrink: 0;
+  }
+  .rn-pair {
+    grid-template-columns: 1fr;
+  }
+  .rn footer button {
+    padding-inline: 12px;
+    font-size: 14px;
+  }
+  .rn .rn-between {
+    flex-wrap: wrap;
+  }
+  .rn header small {
+    font-size: 10px;
+  }
+  .rn .rn-person {
+    font-size: 14px;
+  }
+  .rn .rn-person small {
+    font-size: 12px;
+  }
+}
+
+@media (max-width: 600px), (max-height: 500px) {
+  .rn button,
+  .rn .rn-link,
+  .rn select,
+  .rn input:not([type="checkbox"]),
+  .rn label:has(input[type="checkbox"]) {
+    min-height: 44px;
+  }
+  .rn header button {
+    min-width: 44px;
+  }
+  .rn input:not([type="checkbox"]),
+  .rn select {
+    font-size: 16px;
+    min-width: 0;
+    box-sizing: border-box;
+  }
+  .rn label:has(input[type="checkbox"]) {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    margin: 0;
+  }
+  .rn label input[type="checkbox"] {
+    flex: none;
+  }
+  .rn header {
+    padding-block: 10px;
+  }
+  .rn footer {
+    padding-block: 9px calc(9px + env(safe-area-inset-bottom, 0px));
+  }
+  .rn dialog {
+    max-height: calc(100dvh - max(8px, env(safe-area-inset-top, 0px)));
+  }
+  .rn .rn-choice button {
+    padding: 5px 4px;
+  }
+  .rn .rn-grid button {
+    line-height: 1.2;
+  }
+  .rn .rn-pair > * {
+    min-width: 0;
+  }
+  .rn .rn-person {
+    flex-wrap: wrap;
+  }
+  .rn .rn-note {
+    margin-block: 8px;
+    padding: 9px 12px;
+  }
+  .rn .rn-line {
+    padding-block: 7px;
+  }
+}
+@media (max-width: 375px) {
+  .rn .rn-steps {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .rn .rn-steps button {
+    grid-column: span 2;
+  }
+  .rn .rn-steps button:nth-child(n + 4) {
+    grid-column: span 3;
+  }
+  .rn footer button {
+    padding-inline: 8px;
+  }
+  .rn .rn-choice:not(.rn-steps) button {
+    flex: 1;
+  }
+}
+@media (max-height: 500px) {
+  .rn header small {
+    display: none;
+  }
+  .rn header,
+  .rn footer {
+    padding-block: 4px;
+  }
+  .rn footer {
+    padding-bottom: calc(4px + env(safe-area-inset-bottom, 0px));
+  }
+  .rn h2 {
+    font-size: 18px;
+  }
+}

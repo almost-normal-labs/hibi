@@ -310,7 +310,8 @@ function gradePoints(state, asOf, period, groupFilter) {
 function collectionBars(state, derivedRows, asOf, period, groupFilter) {
   const buckets = collectionBuckets(asOf, period);
   return buckets.map((bucket) => {
-    const payments = bucket.future ? [] : paymentsBetween(state, derivedRows, bucket.start, bucket.end, groupFilter);
+    const end = bucket.end > asOf ? asOf : bucket.end;
+    const payments = bucket.future ? [] : paymentsBetween(state, derivedRows, bucket.start, end, groupFilter);
     return { ...bucket, key: bucket.start, payments, value: sumMoney(payments, (item) => item.amount) };
   });
 }

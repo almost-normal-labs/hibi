@@ -1,5 +1,6 @@
 import { REAL_ROSTER_BACKUP_KEY, REAL_ROSTER_MIGRATION_KEY, STORAGE_KEY } from "./constants.js";
 import { migrateLegacyDemoToStarterState, isExactLegacyDemoState } from "./migrations.js";
+import { withCurrentDataVersion } from "./dataVersion.js";
 import { createStarterState } from "./starterState.js";
 import { assertValidState, DomainValidationError, normalizeState } from "./validation.js";
 
@@ -94,7 +95,11 @@ export function deserializeState(text) {
 }
 
 export function exportState(state) {
-  return serializeState(state, { pretty: true });
+  // A backup taken before the first edit must not present Jornada receipts as main v3.
+  const hasReceipts =
+    state?.classLog?.some((row) => row?.receipts) ||
+    state?.students?.some((student) => student?.monthlyPayments?.some((payment) => payment?.method));
+  return serializeState(hasReceipts ? withCurrentDataVersion(state) : state, { pretty: true });
 }
 
 export function importState(text) {

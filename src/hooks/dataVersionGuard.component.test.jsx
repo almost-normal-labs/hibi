@@ -30,6 +30,14 @@ beforeEach(() => {
 });
 
 describe("saving on this device", () => {
+  it("does not replay a queued edit over a newer format on a conflict", async () => {
+    const save = vi.fn().mockRejectedValueOnce({ latestState: newerState() });
+    await expect(
+      persistRecipe({ baseState: legacyState(), recipe: addNote, adapter: { mode: "cloud", save } }),
+    ).rejects.toBeInstanceOf(NewerDataVersionError);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
   it("stamps this build's data version on a local save", async () => {
     const result = await persistRecipe({ baseState: legacyState(), recipe: addNote, adapter: undefined });
     expect(result.state.settings.dataVersion).toBe(DATA_VERSION);

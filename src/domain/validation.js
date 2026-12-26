@@ -1,3 +1,4 @@
+import { validRenewals } from "./renewals.js";
 import { validReceipts } from "./receipts.js";
 import { roundMoney } from "./money.js";
 import { isBillableAttendance } from "./attendanceBilling.js";
@@ -136,6 +137,7 @@ export function validateGroup(group, state = null) {
   const errors = [];
   const warnings = [];
   if (!isRecord(group)) return result([issue("", "invalid_type", "Group must be an object.")]);
+  if (!validRenewals(group.renewals)) errors.push(issue("renewals", "invalid_type", "Invalid payment adjustment."));
   requiredText(errors, group.id, "id", "Stable group ID");
   requiredText(errors, group.name, "name", "Group name");
   enumValue(errors, group.status, STUDENT_STATUSES, "status", "Group status", { optional: true });
@@ -515,6 +517,7 @@ export function normalizeState(input) {
         ? { scheduleHistory: normalizeGroupScheduleHistory(group.scheduleHistory) }
         : {}),
       ...groupBadgeFields(group),
+      ...(group?.renewals !== undefined ? { renewals: group.renewals } : {}),
       ...(normalizeGroupBilling(group?.billing) ? { billing: normalizeGroupBilling(group.billing) } : {}),
     })),
     students: normalizedStudents,

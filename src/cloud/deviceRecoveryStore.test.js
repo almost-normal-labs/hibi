@@ -61,8 +61,12 @@ describe("device recovery store", () => {
     await store.stageMutation({ ownerId: "owner", workspace, mutation: { operationId: "before" } });
     forceCloseDatabase(database);
     await Promise.all(
-      ["after-a", "after-b"].map((operationId) =>
-        store.stageMutation({ ownerId: "owner", workspace, mutation: { operationId } }),
+      ["after-a", "after-b"].map((operationId, index) =>
+        store.stageMutation({
+          ownerId: "owner",
+          workspace: { ...workspace, revision: index + 2 },
+          mutation: { operationId },
+        }),
       ),
     );
     expect(indexedDb.open).toHaveBeenCalledTimes(2);
@@ -72,8 +76,9 @@ describe("device recovery store", () => {
     expect(mutations.every((item) => JSON.stringify(item.workspace.state) === JSON.stringify(workspace.state))).toBe(
       true,
     );
-    await expect(reopened.loadWorkspaceCache("owner")).resolves.toMatchObject(workspace);
-    await expect(reopened.list("owner")).resolves.toHaveLength(1);
+    expect(mutations.map((item) => item.workspace.revision)).toEqual([1, 2, 3]);
+    await expect(reopened.loadWorkspaceCache("owner")).resolves.toMatchObject({ ...workspace, revision: 3 });
+    await expect(reopened.list("owner")).resolves.toMatchObject([{ revision: 3 }]);
   });
 
   it.each(["closed", "recreated"])(

@@ -1,3 +1,4 @@
+import { withRenewal } from "../domain/renewals.js";
 import { addReceipt } from "../domain/receipts.js";
 import { roundMoney } from "../domain/money.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -142,7 +143,11 @@ export function placeSavedGroup(groups, item, draft, today) {
   if (!existing) return [...groups, startGroupBilling(startGroupSchedule(item, today), today)];
   const saved =
     draft?.scheduleResumeDate === undefined ? { ...item, scheduleResumeDate: existing.scheduleResumeDate || "" } : item;
-  return groups.map((group) => (group.id === item.id ? preserveGroupSchedule(existing, saved, today) : group));
+  return groups.map((group) =>
+    group.id === item.id
+      ? preserveGroupSchedule(existing, existing.renewals ? { ...saved, renewals: existing.renewals } : saved, today)
+      : group,
+  );
 }
 
 // Payments and lost marks change on their own, from other screens: a draft only holds an old copy.
@@ -350,6 +355,7 @@ export async function persistRecipe({ baseState, recipe, adapter, replace = fals
     // the newest revision, preserving unrelated changes from another device.
     // Full backup replacement is intentionally never merged automatically.
     if (replace || importMetadata || !error?.latestState || typeof adapter?.save !== "function") throw error;
+    assertWritableDataVersion(error.latestState);
     const latest = canonicalize(error.latestState).state;
     let rebased;
     try {
@@ -1112,7 +1118,7 @@ export function useClassManager({ persistence } = {}) {
   );
 
   const saveProgress = useCallback(
-    ({ classRecords = [], gradeRecords = [] } = {}) => {
+    ({ classRecords = [], gradeRecords = [], renewal = null } = {}) => {
       const current = stateRef.current;
       const classItems = classRecords.map((draft) =>
         applyGeneratedId(createClassLogRow, canonicalClassLog(draft, current)),
@@ -1142,7 +1148,7 @@ export function useClassManager({ persistence } = {}) {
       return commit(
         // A class another tab or device saved meanwhile is edited, never added a second time (domain/recordTwins.js).
         (latest) => ({
-          ...latest,
+          ...withRenewal(latest, renewal),
           classLog: upsertManyById(latest.classLog, adoptStoredTwins("classLog", latest.classLog, classItems)),
           grades: upsertManyById(latest.grades, adoptStoredTwins("grades", latest.grades, gradeItems)),
         }),
@@ -1211,9 +1217,15 @@ export function useClassManager({ persistence } = {}) {
   const collectDebts = useCallback(
     async (items, message) => {
       const initial = stateRef.current;
+      const balanceOf = (state, item) => {
+        if (item.kind === "monthly") return monthlyBalance(state, item)?.balance;
+        const row = state.classLog.find((entry) => entry.id === item.classId);
+        return row && calculateOutstanding(state, row, operationalDate);
+      };
       const planned = items.map((item) => ({
         ...item,
         id: createStableId(item.kind === "monthly" ? "monthly" : "receipt"),
+        expectedBalance: balanceOf(initial, item),
       }));
       if (!planned.length) return false;
       const invalid = () => {
@@ -1223,7 +1235,8 @@ export function useClassManager({ persistence } = {}) {
         let next = state;
         for (const item of planned) {
           const date = item.date || operationalDate;
-          if (date > operationalDate) invalid();
+          // Even a small duplicate installment could still fit the remaining balance.
+          if (date > operationalDate || balanceOf(next, item) !== item.expectedBalance) invalid();
           if (item.kind === "monthly") {
             next = setMonthlyPayment(next, { ...item, paid: true, paidAt: date, paymentId: item.id });
             const receipt = next.students
@@ -1232,9 +1245,14 @@ export function useClassManager({ persistence } = {}) {
             if (!receipt || receipt.amount !== item.amount) invalid();
           } else {
             const row = next.classLog.find((r) => r.id === item.classId);
-            const balance = row && calculateOutstanding(next, row, operationalDate);
+            const balance = item.expectedBalance;
             const amount = item.amount ?? balance;
-            if (!row || !(balance > 0) || amount > balance || (row.paymentDate && row.paymentDate > operationalDate))
+            if (
+              !row ||
+              !(balance > 0) ||
+              amount > balance ||
+              (row.paymentDate && (row.paymentDate > operationalDate || !row.amountPaid))
+            )
               invalid();
             const fields = addReceipt(
               row,
@@ -1344,8 +1362,12 @@ export function useClassManager({ persistence } = {}) {
     [commit, notify, operationalDate],
   );
 
+  const saveRenewal = useCallback(
+    (change) => commit((current) => withRenewal(current, change), "Payment schedule updated"),
+    [commit],
+  );
   const upsertClassSchedule = useCallback(
-    (draft) => {
+    (draft, renewal = null) => {
       const item = applyGeneratedId(createClassSchedule, canonicalClassSchedule(draft));
       const validation = validateClassSchedule(item, stateRef.current);
       if (!validation.valid) {
@@ -1354,7 +1376,7 @@ export function useClassManager({ persistence } = {}) {
       }
       return commit(
         (current) => ({
-          ...current,
+          ...withRenewal(current, renewal, item.id),
           classSchedules: current.classSchedules.some((entry) => entry.id === item.id)
             ? current.classSchedules.map((entry) => (entry.id === item.id ? item : entry))
             : [...current.classSchedules, item],
@@ -1684,6 +1706,7 @@ export function useClassManager({ persistence } = {}) {
       addClassLog: upsertClassLog,
       deleteClassLog,
       saveProgress,
+      saveRenewal,
       upsertClassSchedule,
       setMonthlyPaid,
       payFee,
@@ -1747,6 +1770,7 @@ export function useClassManager({ persistence } = {}) {
       updatePreferences,
       updateSettings,
       upsertClassLog,
+      saveRenewal,
       upsertClassSchedule,
       setMonthlyPaid,
       payFee,

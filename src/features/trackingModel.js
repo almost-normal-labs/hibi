@@ -1,3 +1,4 @@
+import { receiptsOf } from "../domain/receipts.js";
 import { sumMoney } from "../domain/money.js";
 import { isBillableAttendance } from "../domain/attendanceBilling.js";
 import { addDays, addMonths, endOfMonth, startOfMonth, startOfWeek } from "../domain/dates";
@@ -40,7 +41,8 @@ function daysBetween(start, end) {
 
 function earliestRecord(state) {
   const dates = [
-    ...(state.classLog || []).map((row) => row.classDate),
+    ...(state.classLog || []).flatMap((row) => [row.classDate, ...receiptsOf(row).map((receipt) => receipt.date)]),
+    ...(state.students || []).flatMap((student) => (student.monthlyPayments || []).map((payment) => payment.paidAt)),
     ...(state.grades || []).map((grade) => grade.date),
   ].filter(Boolean);
   return dates.length ? dates.sort()[0] : "";
@@ -133,8 +135,8 @@ export function inScope(student, scope) {
   return studentGroupIdsOf(student).includes(scope);
 }
 
-/** Every active student of the scope with their figures for the range. */
-export function trackingStudents(state, derived, range, scope = "all") {
+/** Include former students when reconciling all receipts in a report. */
+export function trackingStudents(state, derived, range, scope = "all", { includeInactive = false } = {}) {
   const derivedRows = trackingDerived(state, derived, range.end)?.classLog || [];
   const assignments = range.start ? assignmentsIn(state, range.start, range.end, scope) : [];
   const debts = new Map(debtsThrough(state, derivedRows, range.end, scope).map((item) => [item.studentId, item]));
@@ -155,7 +157,11 @@ export function trackingStudents(state, derived, range, scope = "all") {
     ...assignments.flatMap((item) => item.grades.map((grade) => grade.studentId)),
   ]);
   return (state.students || [])
-    .filter((student) => student.status !== "Inactive" && (inScope(student, scope) || historicalIds.has(student.id)))
+    .filter((student) =>
+      student.status === "Inactive"
+        ? includeInactive && historicalIds.has(student.id)
+        : inScope(student, scope) || historicalIds.has(student.id),
+    )
     .map((student) => {
       const rows = derivedRows
         .filter(

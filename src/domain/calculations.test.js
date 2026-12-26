@@ -160,6 +160,33 @@ describe("minimal class-manager calculations", () => {
     expect(calculateOutstanding(state, row, AS_OF)).toBe(100);
   });
 
+  it.each([null, "2026-07-20"])(
+    "owes nothing for a class a monthly fee covers when its payment date is %s",
+    (paymentDate) => {
+      const seed = createSeedState();
+      const billing = {
+        mode: "monthly",
+        monthlyFee: 800,
+        due: { type: "dayOfMonth", day: 5 },
+        effectiveFrom: "2026-07",
+      };
+      const state = { ...seed, groups: seed.groups.map((group) => ({ ...group, billing })) };
+      const row = {
+        ...seed.classLog[0],
+        id: "covered",
+        classDate: "2026-07-09",
+        appliedCharge: 200,
+        amountPaid: 80,
+        paymentDate,
+      };
+      const derived = deriveClassLogRow(state, row, AS_OF);
+      expect(derived.outstanding).toBe(0);
+      expect(calculateOutstanding(state, row, AS_OF)).toBe(derived.outstanding);
+      expect(calculateCharge(state, row, AS_OF)).toBe(derived.charge);
+      expect(calculatePaymentStatus(state, row, AS_OF)).toBe(derived.paymentStatus);
+    },
+  );
+
   it("reconciles unassigned students in global and group summaries without projecting revenue", () => {
     const state = createStarterState();
     state.students = [

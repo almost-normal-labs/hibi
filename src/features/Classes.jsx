@@ -1,3 +1,6 @@
+import { PAYMENT_METHODS } from "../domain/constants.js";
+import { Renewals } from "./Renewals";
+import { paymentRows, undoRenewal } from "../domain/renewalPreview";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CalendarDays, CalendarX2, ChevronLeft, ChevronRight, Pencil, Plus, Save } from "lucide-react";
 import { useI18n } from "../i18n/index.jsx";
@@ -367,7 +370,7 @@ function RosterRow({
             value={entry.method || "Cash"}
             onChange={(e) => setEntry(student.id, { method: e.target.value })}
           >
-            {["Cash", "Transfer", "Card", "Other"].map((m) => (
+            {PAYMENT_METHODS.map((m) => (
               <option key={m} value={m}>
                 {t(m)}
               </option>
@@ -467,6 +470,7 @@ export default function Classes({
   const [assessment, setAssessment] = useState("");
   const [maximum, setMaximum] = useState(10);
   const [saving, setSaving] = useState(false);
+  const [renew, setRenew] = useState("");
   const [onlyUnmarked, setOnlyUnmarked] = useState(false);
   const [parked, setParked] = useState("");
   const [finished, setFinished] = useState("");
@@ -685,7 +689,7 @@ export default function Classes({
   const setEntry = (studentId, patch) =>
     setEntries((current) => ({ ...current, [studentId]: { ...current[studentId], ...patch } }));
 
-  const saveSession = async (classStatus = "Completed") => {
+  const saveSession = async (classStatus = "Completed", renewal = null) => {
     if (saving) return;
     if (!activeSession || !roster.length || !actions.saveProgress) return;
     if (remoteUpdate) return actions.notify?.("Choose how to handle the newer class data before saving.", "error");
@@ -725,6 +729,23 @@ export default function Classes({
       }))
     )
       return;
+    const cancelled = activeGroup?.renewals?.find((e) => e.session === activeSession.key && !e.restored);
+    if (classStatus === "Completed" && cancelled) {
+      const revert =
+        !cancelled.reverted &&
+        (await confirm({
+          title: t("Undo the adjustment as well?"),
+          description: t("The class will be recorded."),
+          confirmLabel: t("Undo adjustment"),
+          cancelLabel: t("Keep adjustment"),
+        }));
+      const log = revert ? undoRenewal(state, activeGroup, cancelled.id) : activeGroup.renewals;
+      renewal = {
+        groupId: activeGroup.id,
+        expected: activeGroup.renewals,
+        events: log.map((e) => (e.id === cancelled.id ? { ...e, restored: true } : e)),
+      };
+    }
     const classRecords = gradeOnly
       ? []
       : buildClassRecords(state, activeSession, roster, entries, { classStatus, today: currentDate });
@@ -770,7 +791,7 @@ export default function Classes({
       : null;
     setSaving(true);
     try {
-      if (await actions.saveProgress({ classRecords, gradeRecords })) {
+      if (await actions.saveProgress({ classRecords, gradeRecords, ...(renewal ? { renewal } : {}) })) {
         if (!gradeOnly) {
           baselineRef.current = { entries, assessmentOn, assessment, maximum };
           drafts?.delete(activeSession.key);
@@ -779,6 +800,7 @@ export default function Classes({
           setFinished(activeSession.key);
         }
         playHibiSound(classStatus === "Completed" ? "success" : "selection");
+        return true;
       } else gradeWrite.current = null;
     } finally {
       setSaving(false);
@@ -786,6 +808,11 @@ export default function Classes({
   };
   const cancelSession = async () => {
     if (!activeSession) return;
+    if (targets.length) {
+      setSelectedKey(activeSession.key);
+      setRenew("cancel");
+      return;
+    }
     const accepted = await confirm({
       kicker: activeSession.title,
       title: t("Mark this class as cancelled?"),
@@ -887,18 +914,25 @@ export default function Classes({
   const monthlyActive = Boolean(
     activeGroup && activeSession && isMonthlyGroup(activeGroup, periodOf(activeSession.classDate)),
   );
+  const targets = useMemo(
+    () => (monthlyActive ? paymentRows(state, activeGroup, roster, activeSession.classDate, currentDate) : []),
+    [monthlyActive, state, activeGroup, roster, activeSession, currentDate],
+  );
   const monthlyDue = monthlyActive ? monthlyDueDate(state, activeGroup, periodOf(activeSession.classDate)) : "";
   const ordinal =
     billing?.due?.type === "nthClass"
       ? t(billing.due.nth === "last" ? "last class" : "class {nth}", { nth: billing.due.nth })
       : "";
-  const monthlyBadge = monthlyActive
-    ? `${t("Monthly")} · ${formatMoney(billing.monthlyFee, locale)} · ${
-        monthlyDue === activeSession.classDate
-          ? t("due today")
-          : t("due {date}", { date: formatShortDate(monthlyDue, locale, { weekday: false }) })
-      }${ordinal ? ` (${ordinal})` : ""}`
-    : "";
+  const monthlyBadge =
+    monthlyActive && activeGroup.renewals?.some((event) => !event.reverted)
+      ? `${t("Monthly")} · ${formatMoney(billing.monthlyFee, locale)}`
+      : monthlyActive
+        ? `${t("Monthly")} · ${formatMoney(billing.monthlyFee, locale)} · ${
+            monthlyDue === activeSession.classDate
+              ? t("due today")
+              : t("due {date}", { date: formatShortDate(monthlyDue, locale, { weekday: false }) })
+          }${ordinal ? ` (${ordinal})` : ""}`
+        : "";
   const relative = activeSession ? relativeDay(activeSession.classDate, currentDate) : null;
   const metaDate = activeSession
     ? `${relative ? `${t(relative.key)}, ` : ""}${formatShortDate(activeSession.classDate, locale)}`
@@ -1092,6 +1126,20 @@ export default function Classes({
                   </div>
                 ) : null}
               </div>
+              {targets.length > 0 && (
+                <Renewals
+                  key={activeSession.key}
+                  group={activeGroup}
+                  targets={targets}
+                  session={activeSession}
+                  state={state}
+                  today={currentDate}
+                  page={renew}
+                  open={setRenew}
+                  actions={actions}
+                  save={(change) => saveSession("Cancelled", change)}
+                />
+              )}
               <div className="task-row">
                 <Field label={t("Record assignment?")}>
                   <Segmented

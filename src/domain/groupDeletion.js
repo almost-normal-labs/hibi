@@ -47,6 +47,7 @@ function pendingDebts(state, groupId, date) {
 
 function hasHistory(state, groupId) {
   return (
+    (state.groups || []).some((group) => group.id === groupId && group.renewals?.length) ||
     (state.classLog || []).some((row) => row.groupId === groupId) ||
     (state.grades || []).some((grade) => gradeGroupId(grade) === groupId) ||
     groupMoneyOnRecord(state, groupId)

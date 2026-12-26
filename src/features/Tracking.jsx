@@ -442,6 +442,10 @@ export default function Tracking({
     if (intent?.type !== "open-tracking") return;
     if (TAB_VALUES.includes(intent.tab)) changeTab(intent.tab, { replace: true });
     if (intent.group) setScope(intent.group);
+    if (intent.range?.start && intent.range.end) {
+      setCustomRange(intent.range);
+      setPeriod("custom");
+    }
     if (intent.studentId) {
       if (compact) setSheet({ type: "student", id: intent.studentId });
       else setStudentId(intent.studentId);
@@ -759,9 +763,12 @@ export default function Tracking({
             [t("Assignment")]: record.assessment,
             [t("Grade")]: record.grade === null ? "" : formatScore(record.grade, locale),
             [t("Payment")]: paymentWord(record, t).text,
+            [t("Collected through cutoff")]: record.row.recognizedPaid,
+            [t("Outstanding at cutoff")]: record.row.outstanding,
           }))
-        : students.map((row) => ({
+        : trackingStudents(state, derived, range, scope, { includeInactive: true }).map((row) => ({
             [t("Student")]: row.student.fullName,
+            [t("Status")]: t(row.student.status === "Inactive" ? "Inactive" : "Active"),
             [t("Groups")]: groupNamesOf(row.student, groupsById, t),
             [t("Paid")]: row.paid,
             [t("Owed")]: row.owed,

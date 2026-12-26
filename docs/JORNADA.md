@@ -15,34 +15,34 @@ En la carpeta Aplicacion, abre **Probar con ejemplos.cmd**. Requiere Node.js 22 
 
 ## Qué pasó con las 21 recomendaciones
 
-| N.º | Flujo | Decisión en esta versión |
-| --- | --- | --- |
-| 01 | Clase individual | Se conserva el selector para una persona de main y se añade el acceso desde su ficha, incluso si pertenece a un grupo. |
-| 02 | Calificaciones | Se puede escribir la nota sin marcar asistencia. Guardar solo notas envía únicamente calificaciones modificadas y deja el pase de lista pendiente. |
-| 03 | Asistencia | Se parte de la lista sin marcar de main. Se añaden Todos presentes, marcar al resto y filtrar por revisar. Una ausencia sigue sin generar cargo. |
-| 04 | Cambio de sesión | Guardar borrador conserva cada sesión en memoria. El aviso de descarte protege cambios pendientes. Si cambia la copia remota, se mantiene el tratamiento de conflictos. |
-| 05 | Abonos | Cobrar anticipa el saldo y permite elegir fecha y método. Los pagos parciales de una clase conservan movimientos separados. Una fecha histórica desconocida requiere revisión. |
-| 06 | Saldos | Pagos incluye adeudos de inactivos, permite filtrar por estado y distingue lo vencido del total. Al seleccionar vencidos solo se ofrecen los cargos vencidos. Se respeta el alcance de grupos archivados. |
-| 07 | Hoy | Se conserva la agenda por sesión de main con sus estados y se añaden accesos a programar y cobrar. |
-| 08 | Contexto | Se abre el grupo o alumno seleccionado en la operación correspondiente. Al volver con Atrás, Pagos y Comunidad recuperan los filtros y la posición de la ventana durante la sesión. Los paneles con desplazamiento interno pueden abrirse al inicio. |
-| 09 | Pase de lista | Solo lista oculta cobro y nota. El resumen muestra avance, cobrado y pendiente. Tras registrar se ofrece avanzar si hay otra sesión. |
-| 10 | Historial | Se mantiene el historial agrupado de main con edición por sesión. Limpiar filtros muestra cuántos criterios están activos y restablece la búsqueda. |
-| 11 | Periodos | Pagos separa el saldo al corte de los movimientos por periodo, ordena la deuda por antigüedad y permite anticipar mensualidades disponibles. |
-| 12 | Pronóstico | Proyección presenta por separado cobros reales, mensualidades pendientes y clases previstas. Muestra el supuesto de asistencia completa. Análisis conserva los informes de main. |
-| 13 | Menú | En teléfono quedan Inicio, Clases, Comunidad, Pagos y Seguimiento. Ajustes se abre con el engrane superior. En escritorio tiene su propio enlace. |
-| 14 | Tableta | Barra lateral compacta, agenda semanal plegable y campos de registro adaptados al espacio. |
-| 15 | Primer uso | Se mantiene el tutorial de main. Al salir sin registros, Inicio ofrece clases individuales o crear un grupo. |
-| 16 | Ficha | El directorio muestra saldo y la ficha enlaza con pagos, calificaciones y clase individual. Se conservan los detalles de asistencia y el cobro de main. Las acciones de archivo y eliminación siguen en el editor. |
-| 17 | Menús y controles | Se reutilizan los diálogos, selectores y navegación de main. Los botones de vista rápida indican su estado y la agenda anuncia si está abierta. Hay filtros que se aplican al seleccionar. |
-| 18 | Respaldo | La validación y la confirmación de main se complementan con el recuento de horarios y la descarga de la copia actual antes de reemplazar. |
-| 19 | Idioma y fechas | Se añaden traducciones de las acciones, plurales de asistencia, fecha de cobro y corte visible. Main usa la fecha operativa y periodos de informe. |
-| 20 | Integrantes | El grupo distingue activos e inactivos. Se conserva el guardado explícito de integrantes y la elección de alcance al editar una clase. |
-| 21 | Recuperación | Se conecta la recuperación por correo del formulario de contraseña. La sincronización conserva la cola y la resolución de conflictos de main. El paquete local no inicia sesión. |
+| N.º | Flujo             | Decisión en esta versión                                                                                                                                                                                                                             |
+| --- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 01  | Clase individual  | Se conserva el selector para una persona de main y se añade el acceso desde su ficha, incluso si pertenece a un grupo.                                                                                                                               |
+| 02  | Calificaciones    | Se puede escribir la nota sin marcar asistencia. Guardar solo notas envía únicamente calificaciones modificadas y deja el pase de lista pendiente.                                                                                                   |
+| 03  | Asistencia        | Se parte de la lista sin marcar de main. Se añaden Todos presentes, marcar al resto y filtrar por revisar. Una ausencia sigue sin generar cargo.                                                                                                     |
+| 04  | Cambio de sesión  | Guardar borrador conserva cada sesión en memoria. El aviso de descarte protege cambios pendientes. Si cambia la copia remota, se mantiene el tratamiento de conflictos.                                                                              |
+| 05  | Abonos            | Cobrar anticipa el saldo y permite elegir fecha y método. Los pagos parciales de una clase conservan movimientos separados. Una fecha histórica desconocida requiere revisión.                                                                       |
+| 06  | Saldos            | Pagos incluye adeudos de inactivos, permite filtrar por estado y distingue lo vencido del total. Al seleccionar vencidos solo se ofrecen los cargos vencidos. Se respeta el alcance de grupos archivados.                                            |
+| 07  | Hoy               | Se conserva la agenda por sesión de main con sus estados y se añaden accesos a programar y cobrar.                                                                                                                                                   |
+| 08  | Contexto          | Se abre el grupo o alumno seleccionado en la operación correspondiente. Al volver con Atrás, Pagos y Comunidad recuperan los filtros y la posición de la ventana durante la sesión. Los paneles con desplazamiento interno pueden abrirse al inicio. |
+| 09  | Pase de lista     | Solo lista oculta cobro y nota. El resumen muestra avance, cobrado y pendiente. Tras registrar se ofrece avanzar si hay otra sesión.                                                                                                                 |
+| 10  | Historial         | Se mantiene el historial agrupado de main con edición por sesión. Limpiar filtros muestra cuántos criterios están activos y restablece la búsqueda.                                                                                                  |
+| 11  | Periodos          | Pagos separa el saldo al corte de los movimientos por periodo, ordena la deuda por antigüedad y permite anticipar mensualidades disponibles.                                                                                                         |
+| 12  | Pronóstico        | Proyección presenta por separado cobros reales, mensualidades pendientes y clases previstas. Muestra el supuesto de asistencia completa. Análisis conserva los informes de main.                                                                     |
+| 13  | Menú              | En teléfono quedan Inicio, Clases, Comunidad, Pagos y Seguimiento. Ajustes se abre con el engrane superior. En escritorio tiene su propio enlace.                                                                                                    |
+| 14  | Tableta           | Barra lateral compacta, agenda semanal plegable y campos de registro adaptados al espacio.                                                                                                                                                           |
+| 15  | Primer uso        | Se mantiene el tutorial de main. Al salir sin registros, Inicio ofrece clases individuales o crear un grupo.                                                                                                                                         |
+| 16  | Ficha             | El directorio muestra saldo y la ficha enlaza con pagos, calificaciones y clase individual. Se conservan los detalles de asistencia y el cobro de main. Las acciones de archivo y eliminación siguen en el editor.                                   |
+| 17  | Menús y controles | Se reutilizan los diálogos, selectores y navegación de main. Los botones de vista rápida indican su estado y la agenda anuncia si está abierta. Hay filtros que se aplican al seleccionar.                                                           |
+| 18  | Respaldo          | La validación y la confirmación de main se complementan con el recuento de horarios y la descarga de la copia actual antes de reemplazar.                                                                                                            |
+| 19  | Idioma y fechas   | Se añaden traducciones de las acciones, plurales de asistencia, fecha de cobro y corte visible. Main usa la fecha operativa y periodos de informe.                                                                                                   |
+| 20  | Integrantes       | El grupo distingue activos e inactivos. Se conserva el guardado explícito de integrantes y la elección de alcance al editar una clase.                                                                                                               |
+| 21  | Recuperación      | Se conecta la recuperación por correo del formulario de contraseña. La sincronización conserva la cola y la resolución de conflictos de main. El paquete local no inicia sesión.                                                                     |
 
 ## Límites y compatibilidad
 
 - Los borradores se conservan al cambiar de sesión dentro de la pestaña. Se pierden al recargar o cerrarla. En esta versión se priorizó evitar otra copia persistente de los datos de alumnos.
-- El formato de datos pasa a **v3** para almacenar abonos. Esta versión lee los datos anteriores. Un cliente v2 con protección de versión puede pasar a solo lectura. Conserva la copia original y utiliza un espacio separado para las pruebas.
+- El código actual escribe **v4**. Puede leer tanto los abonos de Jornada v3 como los ajustes de Pagos v3. Conserva la copia original y utiliza un espacio separado para las pruebas. Los paquetes ya distribuidos conservan su comportamiento anterior. Consulta [la auditoría](AUDITORIA-FLUJO.md) antes de intercambiar copias.
 - La galería usa capturas de Chromium con datos ficticios y reloj controlado. La verificación cubrió anchos de 320, 390, 820 y 1440 px y los casos adicionales del proyecto. Quedan sin validar dispositivos físicos, uso con docentes, entrega real de correos y sincronización en una cuenta de producción.
 
 ## Reproducir la compilación privada

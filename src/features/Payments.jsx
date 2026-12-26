@@ -8,7 +8,7 @@ import { useI18n } from "../i18n";
 import { formatMoney, formatShortDate, formatMonthYear } from "../utils/displayFormat";
 import { normalizeSearchText } from "../utils/searchText";
 import { sumMoney } from "../domain/money";
-import { deriveMonthlyCharges } from "../domain/monthlyBilling";
+import { deriveMonthlyCharges, nextPeriod, periodOf } from "../domain/monthlyBilling";
 import { debtsThrough, paymentsBetween, periodRange, monthProjection } from "./homeDashboardModel";
 import { studentDebtRows } from "./lostPaymentsModel";
 import { CollectSheet } from "./CollectSheet";
@@ -50,7 +50,7 @@ export default function Payments({
   );
   const upcoming = useMemo(
     () =>
-      deriveMonthlyCharges(state, asOf).filter(
+      deriveMonthlyCharges(state, asOf, { through: nextPeriod(periodOf(asOf)) }).filter(
         (c) => c.dueDate > asOf && c.balance > 0 && c.status === "pending" && (scope === "all" || scope === c.groupId),
       ),
     [state, scope, asOf],
@@ -70,7 +70,13 @@ export default function Payments({
     .map((d) => ({ ...d, date: d.reasons.map((r) => r.date).sort()[0] }))
     .sort((a, b) => a.date.localeCompare(b.date));
   const list = view === "due" ? pending : view === "advance" ? upcoming.filter(match) : shownPayments;
-  const openAnalysis = () => openPage("grades", { type: "open-tracking", tab: "payments", group: scope });
+  const openAnalysis = () =>
+    openPage("grades", {
+      type: "open-tracking",
+      tab: "payments",
+      group: view === "forecast" ? "all" : scope,
+      ...(view === "history" ? { range: { start: range.start, end: asOf } } : {}),
+    });
   const change = (v) => {
     setView(v);
     setLimit(25);

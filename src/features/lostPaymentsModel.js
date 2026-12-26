@@ -1,4 +1,4 @@
-import { deriveMonthlyCharges, periodOf } from "../domain/monthlyBilling";
+import { deriveMonthlyCharges, nextPeriod, periodOf } from "../domain/monthlyBilling";
 import { isOverdueClassDebt, matchesGroup } from "./homeDashboardModel";
 import { trackingDerived } from "./trackingModel";
 
@@ -29,7 +29,8 @@ export function chargeDebt(charge) {
  */
 export function studentDebtRows(state, derived, { studentId, asOf, scope = "all", upcomingChargeId = "" }) {
   const groupNames = new Map((state.groups || []).map((group) => [group.id, group.name]));
-  const fees = deriveMonthlyCharges(state, asOf)
+  const through = upcomingChargeId ? { through: nextPeriod(periodOf(asOf)) } : undefined;
+  const fees = deriveMonthlyCharges(state, asOf, through)
     .filter(
       (charge) =>
         charge.studentId === studentId &&
@@ -68,6 +69,9 @@ export function studentDebtRows(state, derived, { studentId, asOf, scope = "all"
       ...(row.lostAmount > 0 ? { lostAt: row.lostAt } : {}),
       canLose: !(row.lostAmount > 0) && isOverdueClassDebt(row.classDate, asOf),
       overdue: isOverdueClassDebt(row.classDate, asOf),
+      ...(row.paymentDate > asOf || (row.amountPaid > 0 && !row.paymentDate) || (row.paymentDate && !row.amountPaid)
+        ? { reviewPayment: true }
+        : {}),
       abono: row.recognizedPaid || 0,
       period: periodOf(row.classDate),
     }));

@@ -106,6 +106,29 @@ function setup(state = fixture(), period = "month", scope = "all") {
 }
 
 describe("tracking ranges", () => {
+  it("includes advance class and monthly receipts in all records and reconciles inactive students", () => {
+    const state = fixture();
+    state.students[1].status = "Inactive";
+    state.students[1].groupIds = [];
+    state.students[2].monthlyPayments = [
+      { id: "advance", groupId: "g2", period: "2026-10", paidAt: "2026-09-30", amount: 1000 },
+    ];
+    expect(trackingRange(AS_OF, "all", state).start).toBe("2026-09-30");
+    state.classLog[1].receipts = [
+      { id: "first", date: "2026-09-25", amount: 70, method: "Transfer" },
+      { id: "last", date: "2026-10-12", amount: 130, method: "Cash" },
+    ];
+    const { derived, range, students, kpis } = setup(state, "all");
+    expect(range.start).toBe("2026-09-25");
+    expect(students.some((row) => row.student.id === "s2")).toBe(false);
+    const report = trackingStudents(state, derived, range, "all", { includeInactive: true });
+    expect(report.find((row) => row.student.id === "s2").paid).toBe(200);
+    expect(report.reduce((total, row) => total + row.paid, 0)).toBe(kpis.payments.collected);
+    expect(kpis.payments.collected).toBe(1400);
+    const past = trackingRange("2026-09-30", "all", state);
+    const early = trackingStudents(state, derived, past, "g1", { includeInactive: true });
+    expect(early.find((row) => row.student.id === "s2").paid).toBe(70);
+  });
   it("ends every period on the report date and compares it with the same stretch before", () => {
     expect(trackingRange(AS_OF, "month")).toEqual({
       period: "month",

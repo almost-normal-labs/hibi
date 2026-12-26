@@ -18,6 +18,16 @@ for (const table of [
 }
 
 registerSpanishTranslations({
+  "Reminder for selected overdue payments": "Recordatorio de los vencidos seleccionados",
+  "Payment reminder": "Recordatorio de pago",
+  "Copy reminder": "Copiar recordatorio",
+  "Reminder copied": "Recordatorio copiado",
+  "Select the text and copy it manually.": "Selecciona el texto y cópialo manualmente.",
+  "Hello! These overdue payments total {amount} MXN.": "¡Hola! Estos pagos vencidos suman {amount} MXN.",
+  "If you have already paid, please let me know so I can check. Thank you!":
+    "Si ya realizaste el pago, avísame para revisarlo. ¡Gracias!",
+  "Collected through cutoff": "Cobrado al corte",
+  "Outstanding at cutoff": "Saldo al corte",
   "To collect": "Por cobrar",
   Transactions: "Movimientos",
   Advances: "Anticipos",
