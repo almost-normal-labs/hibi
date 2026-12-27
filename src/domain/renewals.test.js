@@ -1,6 +1,10 @@
 import { expect, it, describe } from "vitest";
 import {
   createGroup,
+  createClassLogRow,
+  DATA_VERSION,
+  exportState,
+  withCurrentDataVersion,
   createStudent,
   createStarterState,
   normalizeState,
@@ -87,6 +91,43 @@ describe("class cancellation adjustments", () => {
     shifted.classLog = [{ groupId: "sat", classStatus: "Cancelled", classDate: "2027-01-02" }];
     shifted.groups[0].renewals = undoRenewal(shifted, shifted.groups[0], "first");
     expect(due(shifted)).toBe("2027-01-09");
+  });
+  it("upgrades both v3 histories without rewriting receipts, discounts or due dates", () => {
+    const state = fixture();
+    state.settings.dataVersion = 3;
+    state.students[0].monthlyPayments = [
+      { id: "fee", groupId: "sat", period: "2026-12", amount: 1000, paidAt: source, method: "Transfer" },
+    ];
+    state.classLog = [
+      createClassLogRow({
+        id: "lesson",
+        classDate: source,
+        studentId: "mia",
+        groupId: "sat",
+        classStatus: "Completed",
+        attendance: "P",
+        appliedCharge: 100,
+        amountPaid: 100,
+        paymentDate: source,
+        paymentMethod: "Card",
+        receipts: [
+          { id: "a", date: "2026-12-16", amount: 40, method: "Cash" },
+          { id: "b", date: source, amount: 60, method: "Card" },
+        ],
+      }),
+    ];
+    const combined = apply(state, preview(state, {}, { leo: { kind: "discount", step: "session", permanent: false } }));
+    const read = importState(JSON.stringify(combined));
+    expect(importState(exportState(read)).settings.dataVersion).toBe(DATA_VERSION);
+    expect(read.settings.dataVersion).toBe(3);
+    const saved = importState(serializeState(withCurrentDataVersion(read)));
+    expect(saved.settings.dataVersion).toBe(DATA_VERSION);
+    expect(DATA_VERSION).toBeGreaterThan(3);
+    expect(saved.groups[0].renewals).toEqual(combined.groups[0].renewals);
+    expect(saved.classLog[0].receipts).toEqual(state.classLog[0].receipts);
+    expect(saved.students[0].monthlyPayments[0].method).toBe("Transfer");
+    expect(due(saved)).toBe("2027-01-16");
+    expect(monthlyBalance(saved, { studentId: "leo", groupId: "sat", period: "2027-01" }).balance).toBe(600);
   });
   it("does not record two adjustments for one cancellation", () => {
     const state = fixture();

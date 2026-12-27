@@ -1,3 +1,5 @@
+import { PAYMENT_METHODS } from "../domain/constants.js";
+import { todayDateOnly } from "../domain/dates.js";
 import { useState } from "react";
 import { useI18n } from "../i18n/index.jsx";
 import { BottomSheet, Button, Field, Input } from "../components/ui";
@@ -24,6 +26,7 @@ function debtTitle(debt, locale) {
 
 /** «Vencida · 5 may», «Abonó $300 · faltan $500», «Prepa · Pendiente». */
 function debtStatus(debt, t, locale, withGroup) {
+  if (debt.reviewPayment) return t("Check the previous payment and the balance.");
   const group = withGroup ? debt.groupName : "";
   const state =
     debt.kind === "class"
@@ -73,25 +76,16 @@ function studentLine(debts, t, locale) {
 
 /** What the amount will do, said before it is saved: an abono, or a class left for later. */
 function planNote(plan, debts, t, locale) {
-  if (plan.blocked) {
-    const date = shortDay(plan.blocked.date, locale);
-    return plan.applied > 0
-      ? t("Classes are paid in full: the one of {date} stays pending and {amount} is recorded.", {
-          date,
-          amount: formatMoney(plan.applied, locale),
-        })
-      : t("Classes are paid in full: the one of {date} costs {amount}.", {
-          date,
-          amount: formatMoney(plan.blocked.amount, locale),
-        });
-  }
   if (plan.partial) {
     const full = plan.items.length - 1;
     const values = {
       count: full,
       amount: formatMoney(plan.partial.amount, locale),
       // Mid-sentence a month reads in lower case: «abona $500 a mayo».
-      name: monthLong(`${plan.partial.debt.period}-01`, locale),
+      name:
+        plan.partial.debt.kind === "class"
+          ? shortDay(plan.partial.debt.date, locale)
+          : monthLong(`${plan.partial.debt.period}-01`, locale),
     };
     if (!full) return t("Saved as a partial payment of {amount} toward {name}.", values);
     return t(
@@ -124,23 +118,29 @@ export function CollectSheet({ open, only = "", onClose, studentId, studentName,
   const [more, setMore] = useState(false);
   const [mode, setMode] = useState("pay");
   const [wasOpen, setWasOpen] = useState(open);
-  // Each opening starts over: its debts checked, the whole amount.
+  const [method, setMethod] = useState("Cash");
+  const [date, setDate] = useState(todayDateOnly);
+  // Each opening starts over: everything checked, the whole amount.
   if (open !== wasOpen) {
     setWasOpen(open);
     if (open) {
       setOff(startOff());
+      setDate(todayDateOnly());
+      setMethod("Cash");
       setTyped(null);
       setMore(false);
       setMode("pay");
     }
   }
-  const losable = debts.filter((debt) => debt.canLose);
-  const checked = debts.filter((debt) => !off.has(debt.key));
+  const losable = debts.filter((debt) => debt.canLose && !debt.reviewPayment);
+  const checked = debts.filter((debt) => !debt.reviewPayment && !off.has(debt.key));
   const total = sumMoney(checked, (debt) => debt.amount);
   const owed = sumMoney(due, (debt) => debt.amount);
   const text = typed ?? String(total);
   const plan = allocatePayment(checked, text === "" ? 0 : Number(text));
   const working = busy || lostActions.busy;
+  const invalid =
+    !date || date > todayDateOnly() || !plan.applied || Number(text) > total || !/^\d+(?:[.]\d{1,2})?$/.test(text);
   const severalGroups = new Set(debts.map((debt) => debt.groupId)).size > 1;
   const onlyMonths = debts.every((debt) => debt.kind === "monthly");
   const shown = more || only || debts.length <= SHOWN + 1 ? debts : debts.slice(0, SHOWN);
@@ -155,8 +155,8 @@ export function CollectSheet({ open, only = "", onClose, studentId, studentName,
     setTyped(null);
   };
   const collect = async () => {
-    if (!plan.applied || working) return;
-    if (await lostActions.collect(studentId, studentName, plan)) onClose();
+    if (invalid || working) return;
+    if (await lostActions.collect(studentId, studentName, plan, { method, date })) onClose();
   };
   const losing = mode === "lose";
   return (
@@ -171,25 +171,63 @@ export function CollectSheet({ open, only = "", onClose, studentId, studentName,
       footer={
         losing ? null : (
           <div className="collect-foot">
-            <Field label={t("Amount")} hint={planNote(plan, checked, t, locale)} className="collect-amount">
+            <div className="receipt-options">
+              <Field label={t("Payment date")}>
+                <Input
+                  type="date"
+                  value={date}
+                  max={todayDateOnly()}
+                  disabled={working}
+                  onChange={(e) => setDate(e.target.value)}
+                />
+              </Field>
+              <Field label={t("Payment method")}>
+                <select
+                  className="control"
+                  value={method}
+                  disabled={working}
+                  onChange={(e) => setMethod(e.target.value)}
+                >
+                  {PAYMENT_METHODS.map((m) => (
+                    <option key={m} value={m}>
+                      {t(m)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+            <Field
+              label={t("Amount")}
+              hint={invalid ? t("Check the date and amount.") : planNote(plan, checked, t, locale)}
+              className="collect-amount"
+            >
               <span className="collect-input">
                 <span aria-hidden="true">$</span>
                 <Input
                   inputMode="decimal"
                   value={text}
                   disabled={working || !checked.length}
-                  onChange={(event) => setTyped(event.target.value.replace(/[^\d.]/g, ""))}
+                  onChange={(event) => setTyped(event.target.value.replace(",", "."))}
                   onFocus={(event) => event.target.select()}
-                  onBlur={() => {
-                    if (typed !== null && !(Number(typed) > 0 && Number(typed) <= total)) setTyped(null);
-                  }}
                   onKeyDown={(event) => {
                     if (event.key === "Enter") collect();
                   }}
                 />
               </span>
             </Field>
-            <Button variant="primary" className="collect-go" disabled={working || !plan.applied} onClick={collect}>
+            <div className="balance-after" role="status">
+              {t("Remaining after payment")}{" "}
+              <b>
+                {formatMoney(
+                  sumMoney(
+                    debts.filter((debt) => !debt.upcoming || checked.includes(debt)),
+                    (debt) => debt.amount,
+                  ) - plan.applied,
+                  locale,
+                )}
+              </b>
+            </div>
+            <Button variant="primary" className="collect-go" disabled={working || invalid} onClick={collect}>
               {t("Collect {amount}", { amount: formatMoney(plan.applied, locale) })}
             </Button>
             {losable.length ? (
@@ -236,14 +274,14 @@ export function CollectSheet({ open, only = "", onClose, studentId, studentName,
               <span className="overline">{t("Owes")}</span>
               <b>{formatMoney(owed, locale)}</b>
             </span>
-            <span>{owedLine(due, t, locale)}</span>
+            <span>{owedLine(debts, t, locale)}</span>
           </div>
           <h3 className="overline collect-overline">
             {t(onlyMonths ? "Months this payment covers" : "What this payment covers")}
           </h3>
           <div className="collect-list">
             {shown.map((debt) => {
-              const on = !off.has(debt.key);
+              const on = !debt.reviewPayment && !off.has(debt.key);
               const tone =
                 debt.kind === "monthly" ? (debt.canLose ? "is-bad" : "is-pend") : debt.overdue ? "is-bad" : "";
               return (
@@ -252,7 +290,7 @@ export function CollectSheet({ open, only = "", onClose, studentId, studentName,
                     type="checkbox"
                     className="collect-check"
                     checked={on}
-                    disabled={working}
+                    disabled={working || debt.reviewPayment}
                     onChange={() => toggle(debt.key)}
                   />
                   <span className="collect-what">
@@ -269,9 +307,57 @@ export function CollectSheet({ open, only = "", onClose, studentId, studentName,
               {t("Show {count} more", { count: debts.length - shown.length })}
             </button>
           ) : null}
+          <OverdueReminder checked={checked} />
         </>
       )}
     </BottomSheet>
+  );
+}
+
+// Use unpaid balances only. Typing an amount into the payment field does not settle a debt.
+function OverdueReminder({ checked }) {
+  const { t, locale } = useI18n();
+  const [result, setResult] = useState(null);
+  const overdue = checked.filter((debt) => debt.canLose && !debt.upcoming);
+  if (!overdue.length) return null;
+  const lines = overdue.map((debt) => {
+    const label = debt.kind === "monthly" ? t("Monthly fee") : t("Class");
+    const date = debt.kind === "monthly" ? debt.period : debt.date;
+    return [label, date, debt.groupName || t("Individual"), formatMoney(debt.amount, locale)].join(" · ");
+  });
+  const message = [
+    t("Hello! These overdue payments total {amount} MXN.", {
+      amount: formatMoney(
+        sumMoney(overdue, (debt) => debt.amount),
+        locale,
+      ),
+    }),
+    ...lines,
+    t("If you have already paid, please let me know so I can check. Thank you!"),
+  ].join("\n");
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(message);
+      setResult({ message, ok: true });
+    } catch {
+      setResult({ message, ok: false });
+    }
+  };
+  return (
+    <details className="collect-reminder">
+      <summary>{t("Reminder for selected overdue payments")}</summary>
+      <textarea
+        readOnly
+        aria-label={t("Payment reminder")}
+        value={message}
+        rows={5}
+        onFocus={(e) => e.target.select()}
+      />
+      <Button onClick={copy}>{t("Copy reminder")}</Button>
+      <span role="status">
+        {result?.message === message && t(result.ok ? "Reminder copied" : "Select the text and copy it manually.")}
+      </span>
+    </details>
   );
 }
 

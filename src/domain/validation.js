@@ -1,4 +1,5 @@
 import { validRenewals } from "./renewals.js";
+import { validReceipts } from "./receipts.js";
 import { roundMoney } from "./money.js";
 import { isBillableAttendance } from "./attendanceBilling.js";
 import {
@@ -299,6 +300,8 @@ export function validateClassLogRow(row, state = null) {
   enumValue(errors, row.classStatus, CLASS_STATUSES, "classStatus", "Class status");
   enumValue(errors, row.attendance, ATTENDANCE_CODES, "attendance", "Attendance", { optional: true });
   finiteNumber(errors, row.hours, "hours", "Hours", { min: 0, optional: true });
+  if (!validReceipts(row))
+    errors.push(issue("receipts", "invalid_receipts", "Check the previous payment and the balance."));
   finiteNumber(errors, row.amountPaid, "amountPaid", "Amount paid", { min: 0, optional: true });
   finiteNumber(errors, row.appliedHourlyRate, "appliedHourlyRate", "Applied hourly rate", { min: 0, optional: true });
   finiteNumber(errors, row.appliedCharge, "appliedCharge", "Applied charge", { min: 0, optional: true });
@@ -548,7 +551,6 @@ export function normalizeState(input) {
       hours: normalizeOptionalNumber(row?.hours),
       appliedHourlyRate: normalizeOptionalNumber(row?.appliedHourlyRate),
       appliedCharge: normalizeOptionalNumber(row?.appliedCharge),
-      // Keep this field through normalization so the read-only version guard can detect Jornada v3.
       ...(row?.receipts !== undefined ? { receipts: row.receipts } : {}),
       amountPaid: normalizeOptionalNumber(row?.amountPaid),
       paymentState: PAYMENT_RECORD_STATES.includes(row?.paymentState) ? row.paymentState : "",

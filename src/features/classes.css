@@ -231,6 +231,18 @@
   color: var(--sumi-muted);
 }
 
+.task-row .grades-only {
+  grid-column: 1 / -1;
+}
+.payment-options {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.payment-options select {
+  width: 100%;
+  min-width: 0;
+}
 .task-row {
   display: flex;
   align-items: flex-end;

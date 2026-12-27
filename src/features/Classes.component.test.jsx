@@ -96,6 +96,24 @@ async function markAnaPresent(user) {
 }
 
 describe("Classes remote draft safety", () => {
+  it("saves grades without committing draft attendance", async () => {
+    const user = userEvent.setup();
+    const state = withRemoteGrade(classState());
+    const view = renderClasses(state);
+    const present = await markAnaPresent(user);
+    const score = screen.getByRole("textbox", { name: /Grade for Ana/ });
+    await user.clear(score);
+    await user.type(score, "15");
+    await user.click(screen.getByRole("button", { name: "Save grades only" }));
+    expect(view.actions.saveProgress).toHaveBeenCalledWith({
+      classRecords: [],
+      gradeRecords: [expect.objectContaining({ score: 15 })],
+    });
+    view.rerenderState({ ...state, grades: state.grades.map((g) => ({ ...g, score: 15 })) });
+    expect(present).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+  });
+
   it("starts new attendance unmarked", () => {
     renderClasses();
     const attendance = screen.getByRole("group", { name: "Attendance for Ana" });

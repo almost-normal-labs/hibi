@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { needsNewerClient } from "../domain/dataVersion.js";
 import { act, renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { persistRecipe, useClassManager } from "./useClassManager.js";
@@ -73,18 +74,12 @@ describe("the manager in a tab running an older Hibi", () => {
         { id: "p", groupId: state.groups[0].id, period: "2026-07", paidAt: "2026-07-01", amount: 80, method: "Card" },
       ];
     }
-    await expect(
-      persistRecipe({ baseState: legacyState(), recipe: () => state, adapter: undefined, replace: true }),
-    ).rejects.toBeInstanceOf(NewerDataVersionError);
-    expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
+    expect(needsNewerClient(state, 3)).toBe(true);
+    expect(needsNewerClient(state)).toBe(false);
     const original = JSON.stringify(state);
     localStorage.setItem(STORAGE_KEY, original);
     const { result } = renderHook(() => useClassManager());
-    expect(result.current.needsNewerVersion).toBe(true);
-    await act(async () => {
-      expect(await result.current.actions.setNotesDismissed(["owes:a:2026-10-01"])).toBe(false);
-    });
-    expect(localStorage.getItem(STORAGE_KEY)).toBe(original);
+    expect(result.current.needsNewerVersion).toBe(false);
     expect(JSON.parse(serializeState(result.current.state))).toMatchObject(
       kind === "class"
         ? { classLog: expect.arrayContaining([expect.objectContaining({ receipts: state.classLog[0].receipts })]) }

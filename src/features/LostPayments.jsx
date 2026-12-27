@@ -122,17 +122,33 @@ export function useLostPaymentActions(actions) {
       run(() =>
         actions?.recoverPayments?.([debtItem(studentId, debt)], t("Recovered · {amount}", { amount: amountOf(debt) })),
       ),
+    payFee: (charge, amount) => {
+      const money = formatMoney(amount, locale);
+      const month = monthLong(`${charge.period}-01`, locale);
+      const message =
+        amount < charge.balance
+          ? t("{amount} paid toward {month}", { amount: money, month })
+          : t("{month} paid · {amount}", { month: capitalize(month), amount: money });
+      return run(() => actions?.payFee?.(charge, amount, message));
+    },
+    payClass: (debt) =>
+      run(() =>
+        actions?.markClassPaid?.(
+          debt.classId,
+          t("Class of {date} paid · {amount}", { date: shortDay(debt.date, locale), amount: amountOf(debt) }),
+        ),
+      ),
     /** «Cobrar»: what `allocatePayment` planned, in one change and one «Deshacer». */
-    collect: (studentId, studentName, plan) => {
+    collect: (studentId, studentName, plan, details = {}) => {
       const items = plan.items.map(({ debt, amount }) =>
         debt.kind === "class"
-          ? { kind: "class", classId: debt.classId }
-          : { kind: "monthly", studentId, groupId: debt.groupId, period: debt.period, amount },
+          ? { kind: "class", classId: debt.classId, amount, ...details }
+          : { kind: "monthly", studentId, groupId: debt.groupId, period: debt.period, amount, ...details },
       );
       const [only] = plan.items;
       const money = formatMoney(plan.applied, locale);
       const message =
-        plan.items.length !== 1
+        plan.items.length !== 1 || (only.debt.kind === "class" && !only.full)
           ? t("{name} paid {amount}", { name: studentName, amount: money })
           : only.debt.kind === "class"
             ? t("Class of {date} paid · {amount}", { date: shortDay(only.debt.date, locale), amount: money })

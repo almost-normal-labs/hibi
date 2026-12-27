@@ -1,3 +1,4 @@
+import { PAYMENT_METHODS } from "../domain/constants.js";
 import { Renewals } from "./Renewals";
 import { paymentRows, undoRenewal } from "../domain/renewalPreview";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -300,6 +301,7 @@ function MonthlyPaymentCell({ charge, studentName, today, classDate, onMonthly, 
 }
 
 function RosterRow({
+  saved = undefined,
   student,
   entry,
   spotlit = "",
@@ -335,16 +337,48 @@ function RosterRow({
         <LostIconButton recover name={student.fullName} disabled={busy} onClick={() => onRecover(lostRow)} />
       </span>
     );
+  } else if (
+    attendance === "P" &&
+    (saved?.receipts?.length ||
+      (saved?.amountPaid > 0 && (!saved.paymentDate || saved.amountPaid > saved.appliedCharge)))
+  ) {
+    payment = (
+      <span className="st st-ok">
+        {saved.paymentState === "Paid" ? t("Paid") : t("Partial payment")} · {formatMoney(saved.amountPaid)}
+      </span>
+    );
   } else if (attendance === "P") {
     payment = (
-      <PaymentChoice
-        value={entry.paymentState || ""}
-        name={student.fullName}
-        onChange={(paymentState) => {
-          setEntry(student.id, { paymentState, paymentTouched: true });
-          playHibiSound("payment");
-        }}
-      />
+      <div className="payment-options">
+        {saved?.amountPaid > 0 && saved.amountPaid < saved.appliedCharge ? (
+          <span>
+            {t("Partial payment")} · {formatMoney(saved.amountPaid)}
+          </span>
+        ) : null}
+        <PaymentChoice
+          value={entry.paymentState || ""}
+          name={student.fullName}
+          onChange={(paymentState) => {
+            const partial = saved?.amountPaid > 0 && saved.amountPaid < saved.appliedCharge;
+            setEntry(student.id, { paymentState, paymentTouched: !partial || paymentState === "Paid" });
+            playHibiSound("payment");
+          }}
+        />
+        {entry.paymentState === "Paid" && entry.paymentTouched ? (
+          <select
+            className="control"
+            aria-label={t("Payment method") + " · " + student.fullName}
+            value={entry.method || "Cash"}
+            onChange={(e) => setEntry(student.id, { method: e.target.value })}
+          >
+            {PAYMENT_METHODS.map((m) => (
+              <option key={m} value={m}>
+                {t(m)}
+              </option>
+            ))}
+          </select>
+        ) : null}
+      </div>
     );
   } else if (attendance === "A") {
     payment = <span className="roster-muted">{t("— absent · not charged")}</span>;
@@ -438,6 +472,7 @@ export default function Classes({
   const [saving, setSaving] = useState(false);
   const [renew, setRenew] = useState("");
   const [monthlyBusy, setMonthlyBusy] = useState(false);
+  const gradeWrite = useRef(null);
   const [remoteUpdate, setRemoteUpdate] = useState(null);
   const baselineRef = useRef(null);
   const hydratedSessionKeyRef = useRef("");
@@ -508,6 +543,7 @@ export default function Classes({
   }, []);
   const acceptRemoteDraft = useCallback(
     (remote) => {
+      gradeWrite.current = null;
       applyDraft(remote.snapshot);
       hydratedSessionKeyRef.current = remote.sessionKey;
       hydratedSessionRef.current = remote.session;
@@ -586,6 +622,30 @@ export default function Classes({
       return;
     }
     if (observedRemoteSignatureRef.current === remote.signature) return;
+    // Saving only scores must not discard attendance or fabricate a remote conflict.
+    const written = gradeWrite.current;
+    if (
+      written?.key === remote.sessionKey &&
+      written.grades.every((g) => remote.snapshot.entries[g.studentId]?.score === String(g.score ?? ""))
+    ) {
+      gradeWrite.current = null;
+      const next = rebaseClassDraft(written.snapshot, written.baseline, remote.snapshot);
+      applyDraft(
+        {
+          ...next,
+          entries: Object.fromEntries(
+            Object.entries(next.entries).map(([id, e]) => [
+              id,
+              { ...e, gradeId: remote.snapshot.entries[id]?.gradeId },
+            ]),
+          ),
+        },
+        remote.snapshot,
+      );
+      observedRemoteSignatureRef.current = remote.signature;
+      setRemoteUpdate(null);
+      return;
+    }
     if (dirty) {
       setRemoteUpdate((current) => (current?.signature === remote.signature ? current : remote));
       return;
@@ -617,7 +677,9 @@ export default function Classes({
     setEntries((current) => ({ ...current, [studentId]: { ...current[studentId], ...patch } }));
 
   const saveSession = async (classStatus = "Completed", renewal = null) => {
-    if (!activeSession || !roster.length || !actions.saveProgress) return;
+    if (saving || !activeSession || !roster.length || !actions.saveProgress) return;
+    const gradeOnly = classStatus === "Grades";
+    if (gradeOnly && !assessmentOn) return;
     if (remoteUpdate) return actions.notify?.("Choose how to handle the newer class data before saving.", "error");
     const trimmedAssessment = assessment.trim();
     const max = Number(maximum);
@@ -670,7 +732,9 @@ export default function Classes({
         events: log.map((e) => (e.id === cancelled.id ? { ...e, restored: true } : e)),
       };
     }
-    const classRecords = buildClassRecords(state, activeSession, roster, entries, { classStatus, today: currentDate });
+    const classRecords = gradeOnly
+      ? []
+      : buildClassRecords(state, activeSession, roster, entries, { classStatus, today: currentDate });
     const gradeRecords = assessmentOn
       ? roster.flatMap((student) => {
           const entry = entries[student.id] || {};
@@ -700,9 +764,20 @@ export default function Classes({
           ];
         })
       : [];
+    if (gradeOnly && !gradeRecords.length) return actions.notify?.("No grades to save.", "error");
     setSaving(true);
     const baseline = baselineRef.current;
     try {
+      if (gradeOnly) {
+        gradeWrite.current = { key: activeSession.key, grades: gradeRecords, snapshot, baseline };
+        let saved = false;
+        try {
+          saved = await actions.saveProgress({ classRecords, gradeRecords });
+          return saved;
+        } finally {
+          if (!saved) gradeWrite.current = null;
+        }
+      }
       const following = selectPrimaryClassSession(
         sessions.filter((session) => session.key !== activeSession.key),
         currentDate,
@@ -836,6 +911,7 @@ export default function Classes({
           .filter((payment) => payment.paidAt === currentDate)
           .reduce((sum, payment) => sum + payment.amount, 0),
         lostRows,
+        currentDate,
       )
     : null;
   const monthlyActive = Boolean(
@@ -1036,6 +1112,14 @@ export default function Classes({
                 <div className="task-row">
                   {taskFields}
                   <IconButton label={t("Remove assignment")} icon={X} onClick={() => setAssessmentOn(false)} />
+                  <Button
+                    variant="ghost"
+                    className="grades-only"
+                    disabled={saving || !!remoteUpdate || !roster.length}
+                    onClick={() => saveSession("Grades")}
+                  >
+                    {t("Save grades only")}
+                  </Button>
                 </div>
               ) : null}
               {!roster.length ? (
@@ -1064,6 +1148,7 @@ export default function Classes({
                     </div>
                     {roster.map((student) => (
                       <RosterRow
+                        saved={activeSession.rows?.find((row) => row.studentId === student.id)}
                         key={student.id}
                         student={student}
                         entry={entries[student.id] || {}}

@@ -1,4 +1,5 @@
 import { roundMoney, sumMoney } from "../domain/money.js";
+import { paymentRows } from "../domain/receipts.js";
 import { addDays, addMonths, endOfMonth, startOfMonth, startOfWeek } from "../domain/dates";
 import { dayOfWeekForDate, generateScheduledOccurrences, resolveHourlyRate } from "../domain/schedule";
 import { coveredByMonthlyFee, deriveMonthlyCharges, periodOf } from "../domain/monthlyBilling";
@@ -658,7 +659,7 @@ export function paymentPunctuality(scope) {
   const derivedRows = derived?.classLog || [];
   const byStudent = new Map();
   const add = (studentId, item) => byStudent.set(studentId, [...(byStudent.get(studentId) || []), item]);
-  derivedRows
+  paymentRows(derivedRows)
     .filter(
       (row) =>
         row.paymentDate &&

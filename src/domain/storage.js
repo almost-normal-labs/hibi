@@ -1,6 +1,6 @@
 import { REAL_ROSTER_BACKUP_KEY, REAL_ROSTER_MIGRATION_KEY, STORAGE_KEY } from "./constants.js";
 import { migrateLegacyDemoToStarterState, isExactLegacyDemoState } from "./migrations.js";
-import { assertWritableDataVersion } from "./dataVersion.js";
+import { assertWritableDataVersion, withCurrentDataVersion } from "./dataVersion.js";
 import { createStarterState } from "./starterState.js";
 import { assertValidState, DomainValidationError, normalizeState } from "./validation.js";
 
@@ -95,7 +95,12 @@ export function deserializeState(text) {
 }
 
 export function exportState(state) {
-  return serializeState(state, { pretty: true });
+  const hasReceipts =
+    state?.classLog?.some((row) => row?.receipts) ||
+    state?.students?.some((student) => student?.monthlyPayments?.some((payment) => payment?.method));
+  return serializeState(hasReceipts && (state.settings?.dataVersion ?? 0) < 4 ? withCurrentDataVersion(state) : state, {
+    pretty: true,
+  });
 }
 
 export function importState(text) {

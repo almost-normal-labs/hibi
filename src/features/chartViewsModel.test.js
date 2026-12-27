@@ -293,6 +293,21 @@ describe("collection views", () => {
     expect(upcoming.peak).toBeGreaterThanOrEqual(0);
   });
 
+  it("dates each installment separately and excludes the next one before its date", () => {
+    const state = fixture();
+    state.classLog[1].receipts = [
+      { id: "first", date: "2026-10-04", amount: 80, method: "Cash" },
+      { id: "last", date: "2026-10-07", amount: 120, method: "Cash" },
+    ];
+    state.classLog[1].paymentDate = "2026-10-07";
+    const days = (asOf) =>
+      paymentPunctuality(scope({ state, asOf }))
+        .rows.find((r) => r.key === "s2")
+        .payments.map((p) => p.days);
+    expect(days("2026-10-06")).toEqual([-1]);
+    expect(days("2026-10-07")).toEqual([2, -1]);
+  });
+
   it("counts how many days before or after the due date each student pays", () => {
     const { rows, onTime } = paymentPunctuality(scope());
     expect(rows[0]).toMatchObject({ key: "s1", average: 1, min: 0, max: 3 });

@@ -590,9 +590,12 @@ export default function Tracking({
             [t("Assignment")]: record.assessment,
             [t("Grade")]: record.grade === null ? "" : formatScore(record.grade, locale),
             [t("Payment")]: paymentWord(record, t).text,
+            [t("Collected through cutoff")]: record.row.recognizedPaid,
+            [t("Outstanding at cutoff")]: record.row.outstanding,
           }))
-        : students.map((row) => ({
+        : trackingStudents(state, derived, range, scope, "report").map((row) => ({
             [t("Student")]: row.student.fullName,
+            [t("Status")]: t(row.student.status === "Inactive" ? "Inactive" : "Active"),
             [t("Groups")]: groupNamesOf(row.student, groupsById, t),
             [t("Paid")]: row.paid,
             [t("Owed")]: row.owed,

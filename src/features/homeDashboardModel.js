@@ -1,3 +1,4 @@
+import { paymentRows } from "../domain/receipts.js";
 import { roundMoney, sumMoney } from "../domain/money.js";
 import { attendanceBilling } from "../domain/attendanceBilling.js";
 import { addDays, addMonths, daysInMonth, endOfMonth, startOfMonth, startOfWeek } from "../domain/dates";
@@ -173,7 +174,7 @@ function gradeAverage(assignments) {
 
 /** Class payments and paid monthly fees between two dates, newest last. */
 export function paymentsBetween(state, derivedRows, start, end, groupFilter = "all") {
-  const classPayments = derivedRows
+  const classPayments = paymentRows(derivedRows)
     .filter(
       (row) =>
         row.paymentDate &&
@@ -189,6 +190,7 @@ export function paymentsBetween(state, derivedRows, start, end, groupFilter = "a
       studentId: row.studentId,
       groupId: row.groupId || "",
       date: row.paymentDate,
+      ...(row.paymentMethod ? { method: row.paymentMethod } : {}),
       amount: roundMoney(row.amountPaid),
     }));
   const monthly = monthlyPaymentsBetween(state, start, end)
@@ -199,6 +201,7 @@ export function paymentsBetween(state, derivedRows, start, end, groupFilter = "a
       studentId: item.studentId,
       groupId: item.groupId,
       date: item.paidAt,
+      ...(item.method ? { method: item.method } : {}),
       amount: roundMoney(item.amount),
       period: item.period,
     }));
@@ -307,7 +310,8 @@ function gradePoints(state, asOf, period, groupFilter) {
 function collectionBars(state, derivedRows, asOf, period, groupFilter) {
   const buckets = collectionBuckets(asOf, period);
   return buckets.map((bucket) => {
-    const payments = bucket.future ? [] : paymentsBetween(state, derivedRows, bucket.start, bucket.end, groupFilter);
+    const end = bucket.end > asOf ? asOf : bucket.end;
+    const payments = bucket.future ? [] : paymentsBetween(state, derivedRows, bucket.start, end, groupFilter);
     return { ...bucket, key: bucket.start, payments, value: sumMoney(payments, (item) => item.amount) };
   });
 }

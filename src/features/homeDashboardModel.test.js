@@ -165,6 +165,22 @@ describe("home metrics", () => {
     expect(metric.points[0].assignment).toMatchObject({ assessment: "Quiz", low: 5, high: 5, missing: ["s2"] });
   });
 
+  it.each(["monthly", "yearly"])("cuts off the current %s bar at the same date as its total", (period) => {
+    const state = fixture();
+    state.classLog.push(
+      row("next", "2026-10-20", "s1", "P", 200, {
+        paymentDate: "2026-10-22",
+        receipts: [
+          { id: "a", date: "2026-10-20", amount: 80 },
+          { id: "b", date: "2026-10-22", amount: 120 },
+        ],
+      }),
+    );
+    const metric = buildMetric(state, setup(state).derived, AS_OF, "collections", period);
+    expect(metric.points.reduce((total, bar) => total + bar.value, 0)).toBe(metric.value);
+    expect(metric.points.flatMap((bar) => bar.payments).some((p) => p.id === "a")).toBe(true);
+  });
+
   it("counts class payments and paid monthly fees by payment date", () => {
     const state = fixture();
     state.students[2].monthlyPayments = [

@@ -25,8 +25,7 @@ export function chargeDebt(charge) {
 /**
  * Everything one student owes or was given up, oldest first: monthly fees already due and classes
  * with a balance. `canLose` holds only for what is overdue, the only debts that can be given up.
- * `upcomingChargeId` also lets in that one fee before its due date (`upcoming`), to be paid early:
- * this month's or the next one, the last a student's sheet offers.
+ * `upcomingChargeId` also lets in that one fee before its due date (`upcoming`), to be paid early.
  */
 export function studentDebtRows(state, derived, { studentId, asOf, scope = "all", upcomingChargeId = "" }) {
   const groupNames = new Map((state.groups || []).map((group) => [group.id, group.name]));
@@ -70,7 +69,10 @@ export function studentDebtRows(state, derived, { studentId, asOf, scope = "all"
       ...(row.lostAmount > 0 ? { lostAt: row.lostAt } : {}),
       canLose: !(row.lostAmount > 0) && isOverdueClassDebt(row.classDate, asOf),
       overdue: isOverdueClassDebt(row.classDate, asOf),
-      abono: 0,
+      ...(row.paymentDate > asOf || (row.amountPaid > 0 && !row.paymentDate) || (row.paymentDate && !row.amountPaid)
+        ? { reviewPayment: true }
+        : {}),
+      abono: row.recognizedPaid || 0,
       period: periodOf(row.classDate),
     }));
   return [...fees, ...classes].sort((left, right) => left.date.localeCompare(right.date));

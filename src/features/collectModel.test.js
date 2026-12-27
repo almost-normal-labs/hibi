@@ -32,19 +32,20 @@ describe("allocatePayment", () => {
     expect(plan.items).toEqual([{ debt: months[0], amount: 250.5, full: false }]);
   });
 
-  it("pays a class only in full and says how much it leaves out", () => {
+  it("splits a payment across a fee and a class without losing the remainder", () => {
     const debts = [fee("2026-04", 800), lesson("2026-05-12", 300), fee("2026-05", 800)];
-    const plan = allocatePayment(debts, 1000);
-    expect(plan.items.map((item) => item.amount)).toEqual([800]);
-    expect(plan.blocked).toBe(debts[1]);
-    expect(plan).toMatchObject({ applied: 800, unapplied: 200, partial: null });
+    expect(allocatePayment(debts, 1000)).toMatchObject({
+      applied: 1000,
+      unapplied: 0,
+      partial: { amount: 200, debt: debts[1] },
+    });
   });
-
-  it("records nothing when the oldest debt is a class the amount does not cover", () => {
-    const plan = allocatePayment([lesson("2026-05-12", 300)], 200);
-    expect(plan).toMatchObject({ items: [], applied: 0, unapplied: 200 });
+  it("accepts a partial class receipt", () => {
+    expect(allocatePayment([lesson("2026-05-12", 300)], 200)).toMatchObject({
+      applied: 200,
+      partial: { amount: 200, full: false },
+    });
   });
-
   it("never goes over the checked total and ignores what is not a positive amount", () => {
     expect(allocatePayment(months, 9999).applied).toBe(2400);
     expect(allocatePayment(months, 9999).unapplied).toBe(0);

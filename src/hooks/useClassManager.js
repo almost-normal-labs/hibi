@@ -1,5 +1,6 @@
 import { clearLegacyBrowserCopy } from "../domain/storage.js";
 import { withRenewal } from "../domain/renewals.js";
+import { addReceipt } from "../domain/receipts.js";
 import { roundMoney } from "../domain/money.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -235,6 +236,7 @@ function canonicalClassLog(draft, state) {
     appliedHourlyRate,
     appliedCharge,
     amountPaid: Number.isFinite(amountPaid) ? roundMoney(amountPaid) : amountPaid,
+    ...(draft.receipts ? { receipts: draft.receipts } : {}),
     paymentState: draft.paymentState ?? "",
     paymentDate: draft.paymentDate || null,
     paymentMethod: draft.paymentMethod ?? draft.method ?? "",
@@ -1120,7 +1122,7 @@ export function useClassManager({ persistence } = {}) {
         applyGeneratedId(createClassLogRow, canonicalClassLog(draft, current)),
       );
       const gradeItems = gradeRecords.map((draft) => applyGeneratedId(createGrade, canonicalGrade(draft)));
-      if (!classItems.length) {
+      if (!classItems.length && !gradeItems.length) {
         notify("Choose a class with active students first.", "error");
         return false;
       }
@@ -1151,7 +1153,11 @@ export function useClassManager({ persistence } = {}) {
       if (saved)
         notify(
           notice?.message ||
-            (classItems.every((item) => item.classStatus === "Cancelled") ? "Class cancelled" : "Class saved"),
+            (!classItems.length
+              ? "Grades saved"
+              : classItems.every((item) => item.classStatus === "Cancelled")
+                ? "Class cancelled"
+                : "Class saved"),
           "success",
           notice?.action || null,
         );
@@ -1214,101 +1220,109 @@ export function useClassManager({ persistence } = {}) {
     [commit, notify, operationalDate],
   );
 
-  // Pays a class's whole charge from the student's list of debts.
-  const markClassPaid = useCallback(
-    async (classId, message) => {
-      const row = (stateRef.current.classLog || []).find((item) => item.id === classId);
-      // A class settled in the meantime keeps the day its money really came in.
-      if (!row || !(calculateOutstanding(stateRef.current, row, operationalDate) > 0)) return false;
-      const { amountPaid, paymentDate, paymentMethod, paymentState } = row;
-      const change = (fields) => (current) => ({
-        ...current,
-        classLog: current.classLog.map((item) => (item.id === classId ? { ...item, ...fields } : item)),
-      });
-      const paid = {
-        amountPaid: calculateCharge(stateRef.current, row),
-        paymentDate: operationalDate,
-        paymentMethod: paymentMethod || "Cash",
-        paymentState: "Paid",
+  // Apply the plan inside the queue. A changed balance must never silently consume
+  // a different amount. Undo removes just the receipts from this collection.
+  const collectDebts = useCallback(
+    async (items, message) => {
+      const initial = stateRef.current;
+      const balanceOf = (state, item) => {
+        if (item.kind === "monthly") return monthlyBalance(state, item)?.balance;
+        const row = state.classLog.find((entry) => entry.id === item.classId);
+        return row && calculateOutstanding(state, row, operationalDate);
       };
-      if (!(await commit(change(paid)))) return false;
+      const planned = items.map((item) => ({
+        ...item,
+        id: createStableId(item.kind === "monthly" ? "monthly" : "receipt"),
+        expectedBalance: balanceOf(initial, item),
+      }));
+      if (!planned.length) return false;
+      const invalid = () => {
+        throw new Error("Check the previous payment and the balance.");
+      };
+      const apply = (state) => {
+        let next = state;
+        for (const item of planned) {
+          const date = item.date || operationalDate;
+          // Even a small duplicate installment could still fit the remaining balance.
+          if (date > operationalDate || balanceOf(next, item) !== item.expectedBalance) invalid();
+          if (item.kind === "monthly") {
+            next = setMonthlyPayment(next, { ...item, paid: true, paidAt: date, paymentId: item.id });
+            const receipt = next.students
+              .find((x) => x.id === item.studentId)
+              ?.monthlyPayments?.find((p) => p.id === item.id);
+            if (!receipt || receipt.amount !== item.amount) invalid();
+          } else {
+            const row = next.classLog.find((r) => r.id === item.classId);
+            const balance = item.expectedBalance;
+            const amount = item.amount ?? balance;
+            if (
+              !row ||
+              !(balance > 0) ||
+              amount > balance ||
+              (row.paymentDate && (row.paymentDate > operationalDate || !row.amountPaid))
+            )
+              invalid();
+            const fields = addReceipt(
+              row,
+              { id: item.id, date, method: item.method || "Cash", amount },
+              calculateCharge(next, row),
+            );
+            next = { ...next, classLog: next.classLog.map((r) => (r === row ? { ...row, ...fields } : r)) };
+          }
+        }
+        return next;
+      };
+      if (!(await commit(apply))) return false;
       notify(message, "success", {
         label: "Undo",
-        run: () => commit(change({ amountPaid, paymentDate, paymentMethod, paymentState })),
+        run: () =>
+          commit((state) =>
+            planned.reduce((next, item) => {
+              if (item.kind === "monthly")
+                return removeMonthlyPayment(next, { studentId: item.studentId, paymentId: item.id });
+              return {
+                ...next,
+                classLog: next.classLog.map((row) => {
+                  if (row.id !== item.classId || !row.receipts?.some((p) => p.id === item.id)) return row;
+                  const left = row.receipts.filter((p) => p.id !== item.id);
+                  const old = initial.classLog.find((r) => r.id === item.classId);
+                  if (!left.length || (left.length === 1 && left[0].id === row.id && !old?.receipts)) {
+                    return {
+                      ...row,
+                      receipts: undefined,
+                      amountPaid: left[0]?.amount || 0,
+                      paymentDate: left[0]?.date || null,
+                      paymentMethod: left[0]?.method || "",
+                      paymentState: old?.paymentState || "Pending",
+                    };
+                  }
+                  const last = left.at(-1);
+                  const amountPaid = roundMoney(left.reduce((n, p) => n + p.amount, 0));
+                  return {
+                    ...row,
+                    receipts: left,
+                    amountPaid,
+                    paymentDate: last.date,
+                    paymentMethod: last.method,
+                    paymentState: amountPaid >= calculateCharge(next, row) ? "Paid" : "Pending",
+                  };
+                }),
+              };
+            }, state),
+          ),
       });
       return true;
     },
     [commit, notify, operationalDate],
   );
 
-  // «Cobrar»: several of one student's debts in one change, each stored as payFee and markClassPaid
-  // store it, with one notice whose Undo takes all of them back.
-  const collectDebts = useCallback(
-    async (items, message) => {
-      const current = stateRef.current;
-      const fees = items
-        .filter((item) => item.kind === "monthly" && Number(item.amount) > 0)
-        .map((item) => ({ ...item, paymentId: createStableId("monthly") }));
-      // A class settled in the meantime keeps the day its money really came in.
-      const rows = items
-        .filter((item) => item.kind === "class")
-        .map((item) => (current.classLog || []).find((row) => row.id === item.classId))
-        .filter((row) => row && calculateOutstanding(current, row, operationalDate) > 0);
-      if (!fees.length && !rows.length) return false;
-      const before = new Map(
-        rows.map(({ id, amountPaid, paymentDate, paymentMethod, paymentState }) => [
-          id,
-          { amountPaid, paymentDate, paymentMethod, paymentState },
-        ]),
-      );
-      const paid = new Map(
-        rows.map((row) => [
-          row.id,
-          {
-            amountPaid: calculateCharge(current, row),
-            paymentDate: operationalDate,
-            paymentMethod: row.paymentMethod || "Cash",
-            paymentState: "Paid",
-          },
-        ]),
-      );
-      const classes = (fields) => (state) =>
-        fields.size
-          ? {
-              ...state,
-              classLog: state.classLog.map((item) =>
-                fields.has(item.id) ? { ...item, ...fields.get(item.id) } : item,
-              ),
-            }
-          : state;
-      const pay = (state) =>
-        fees.reduce(
-          (next, { studentId, groupId, period, amount, paymentId }) =>
-            setMonthlyPayment(next, {
-              studentId,
-              groupId,
-              period,
-              amount,
-              paid: true,
-              paymentId,
-              paidAt: operationalDate,
-            }),
-          classes(paid)(state),
-        );
-      if (!(await commit(pay))) return false;
-      notify(message, "success", {
-        label: "Undo",
-        run: () =>
-          commit((state) =>
-            fees.reduce(
-              (next, { studentId, paymentId }) => removeMonthlyPayment(next, { studentId, paymentId }),
-              classes(before)(state),
-            ),
-          ),
-      });
-      return true;
+  const markClassPaid = useCallback(
+    async (classId, message) => {
+      const row = stateRef.current.classLog.find((r) => r.id === classId);
+      if (!row || !(calculateOutstanding(stateRef.current, row, operationalDate) > 0)) return false;
+      return collectDebts([{ kind: "class", classId }], message);
     },
-    [commit, notify, operationalDate],
+    [collectDebts, operationalDate],
   );
 
   // Saves a group and its per-student billing adjustments in one change.

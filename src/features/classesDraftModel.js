@@ -1,3 +1,5 @@
+import { addReceipt, paidBetween } from "../domain/receipts.js";
+import { createStableId } from "../domain/ids.js";
 import { roundMoney, sumMoney } from "../domain/money";
 import { resolveHourlyRate } from "../domain/schedule";
 import { coveredByMonthlyFee, deriveMonthlyCharges, monthlyChargeForClass } from "../domain/monthlyBilling";
@@ -97,6 +99,7 @@ export function rebaseClassDraft(local = EMPTY_CLASS_DRAFT, baseline = EMPTY_CLA
           attendance: keepLocalChange(localEntry, baselineEntry, remoteEntry, "attendance"),
           paymentState,
           paymentTouched: paymentState !== remoteEntry.paymentState,
+          ...(localEntry?.method ? { method: localEntry.method } : {}),
           score: keepLocalChange(localEntry, baselineEntry, remoteEntry, "score"),
         },
       ];
@@ -187,17 +190,38 @@ export function buildClassRecords(state, session, roster, entries, { classStatus
             : existing?.paymentDate || null,
       paymentMethod:
         paymentEdited && payment === "Paid"
-          ? existing?.paymentMethod || "Cash"
+          ? entry.method || existing?.paymentMethod || "Cash"
           : paymentEdited && payment
             ? ""
             : existing?.paymentMethod || "",
       paymentState: payment || (free || kept ? "" : "Pending"),
+      ...(paymentEdited && payment === "Paid" && received > 0 && received < charge && existing?.paymentDate
+        ? addReceipt(
+            existing,
+            {
+              id: createStableId("receipt"),
+              date: today,
+              method: entry.method || "Cash",
+              amount: roundMoney(charge - received),
+            },
+            charge,
+          )
+        : {}),
+      ...(existing?.receipts && !amountPaid ? { receipts: undefined } : {}),
     };
   });
 }
 
 /** Live summary under the roster: «2 presentes · 1 ausente · 2 sin marcar · $150 cobrado hoy». */
-export function classDraftSummary(state, session, roster, entries, monthlyPaidToday = 0, lostClasses = new Map()) {
+export function classDraftSummary(
+  state,
+  session,
+  roster,
+  entries,
+  monthlyPaidToday = 0,
+  lostClasses = new Map(),
+  today = session?.classDate,
+) {
   const values = roster.map((student) => ({ student, entry: entries[student.id] || {} }));
   const present = values.filter(({ entry }) => entry.attendance === "P").length;
   const absent = values.filter(({ entry }) => entry.attendance === "A").length;
@@ -214,8 +238,17 @@ export function classDraftSummary(state, session, roster, entries, monthlyPaidTo
       student.id,
       (session?.rows || []).find((row) => row.studentId === student.id),
     );
-    if (entry.paymentState === "Paid") collected += charge;
-    else if (entry.paymentState) pending += charge;
+    const saved = session.rows?.find((r) => r.studentId === student.id);
+    const amount = entry.paymentTouched
+      ? entry.paymentState === "Paid"
+        ? charge
+        : 0
+      : (saved?.amountPaid ?? (entry.paymentState === "Paid" ? charge : 0));
+    // The balance uses every receipt, while the register totals only today's cash flow.
+    const previous = saved?.amountPaid ?? 0;
+    const todayPaid = saved ? paidBetween(saved, today, today) : 0;
+    collected += amount ? todayPaid + Math.max(0, amount - previous) : 0;
+    pending += Math.max(0, charge - amount);
   }
   const scores = values
     .filter(({ entry }) => entry.attendance === "P" && entry.score !== "" && entry.score != null)
