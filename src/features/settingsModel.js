@@ -1,8 +1,7 @@
-import { REAL_ROSTER_BACKUP_KEY, STORAGE_KEY } from "../domain/constants.js";
 import { toDateOnly } from "../domain/dates";
 import { roundMoney } from "../domain/money.js";
 import { isMonthlyGroup, periodOf } from "../domain/monthlyBilling";
-import { safeLoadState } from "../domain/storage.js";
+export { hasLegacyBrowserCopy } from "../domain/storage.js";
 import { formatShortDate } from "../utils/displayFormat";
 import { monthProjection } from "./homeDashboardModel";
 import { trackingRange, trackingStudents } from "./trackingModel";
@@ -139,22 +138,4 @@ export function revokeBlockedReason(wrapper, activeCount) {
   if (wrapper.type === "password") return "Your password can't be revoked. You can change it instead.";
   if (activeCount <= 1) return "It's your only way to unlock, so it can't be revoked.";
   return "";
-}
-
-const LEGACY_COLLECTIONS = ["groups", "students", "grades", "classLog"];
-
-/**
- * Whether this browser still holds the readable (unencrypted) workspace copy from before signing in. An empty
- * starter copy does not count; unreadable bytes do, so they can still be removed.
- */
-export function hasLegacyBrowserCopy(storage = globalThis.localStorage) {
-  try {
-    if (!storage) return false;
-    if (storage.getItem(REAL_ROSTER_BACKUP_KEY) !== null) return true;
-    if (storage.getItem(STORAGE_KEY) === null) return false;
-    const { state, error } = safeLoadState(storage);
-    return Boolean(error) || LEGACY_COLLECTIONS.some((key) => Array.isArray(state?.[key]) && state[key].length > 0);
-  } catch {
-    return false;
-  }
 }

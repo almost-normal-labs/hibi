@@ -339,7 +339,9 @@ describe("Settings data and privacy", () => {
 
   it("names the readable pre-account copy and hides it once deleted", async () => {
     const user = userEvent.setup();
-    localStorage.setItem("minimal-class-manager:backup:before-real-roster-2026-07-11:v1", "{}");
+    const backup = createStarterState();
+    delete backup.settings.dataVersion;
+    localStorage.setItem("minimal-class-manager:backup:before-real-roster-2026-07-11:v1", JSON.stringify(backup));
     try {
       const { actions } = renderSettings({ encryption: encryptionWith() });
       openSection("Data & privacy");

@@ -118,6 +118,35 @@ export function loadState(storage = getDefaultStorage(), key = STORAGE_KEY) {
   return serialized === null ? createStarterState() : deserializeState(serialized);
 }
 
+// The preview and current clients share these keys. Only pre-version workspaces
+// qualify for the pre-account cleanup. Check both originals before deleting either.
+export function hasLegacyBrowserCopy(storage = getDefaultStorage()) {
+  try {
+    const current = storage.getItem(STORAGE_KEY);
+    const backup = storage.getItem(REAL_ROSTER_BACKUP_KEY);
+    let hasRecords = false;
+    for (const raw of [current, backup]) {
+      if (raw === null) continue;
+      // Normalization drops malformed version markers, so inspect the original.
+      if (Object.hasOwn(JSON.parse(raw).settings, "dataVersion")) return false;
+      const state = deserializeState(raw);
+      if (["groups", "students", "grades", "classLog"].some((key) => state[key].length)) hasRecords = true;
+    }
+    return backup !== null || hasRecords;
+  } catch {
+    return false;
+  }
+}
+
+export function clearLegacyBrowserCopy(storage = getDefaultStorage()) {
+  // Another tab may have saved a newer workspace since Settings opened.
+  if (!hasLegacyBrowserCopy(storage)) return false;
+  storage.removeItem(STORAGE_KEY);
+  storage.removeItem(REAL_ROSTER_BACKUP_KEY);
+  storage.removeItem(REAL_ROSTER_MIGRATION_KEY);
+  return true;
+}
+
 export function removeSavedState(storage = getDefaultStorage(), key = STORAGE_KEY) {
   const target = requireStorage(storage);
   if (typeof target.removeItem !== "function") throw new StorageUnavailableError();

@@ -1,3 +1,4 @@
+import { clearLegacyBrowserCopy } from "../domain/storage.js";
 import { withRenewal } from "../domain/renewals.js";
 import { roundMoney } from "../domain/money.js";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -21,8 +22,6 @@ import {
   repriceUnpaidClasses,
   resolveHourlyRate,
   removeScheduledClassState,
-  REAL_ROSTER_BACKUP_KEY,
-  REAL_ROSTER_MIGRATION_KEY,
   safeLoadStateWithMigrations,
   saveSerializedState,
   serializeState,
@@ -1569,9 +1568,10 @@ export function useClassManager({ persistence } = {}) {
   const clearLegacyLocalData = useCallback(() => {
     if (persistenceRef.current?.mode !== "cloud") return false;
     try {
-      localStorage.removeItem(STORAGE_KEY);
-      localStorage.removeItem(REAL_ROSTER_BACKUP_KEY);
-      localStorage.removeItem(REAL_ROSTER_MIGRATION_KEY);
+      if (!clearLegacyBrowserCopy()) {
+        notify("The local copy could not be verified. Nothing was deleted.", "error");
+        return false;
+      }
       notify("Old local browser copy removed");
       return true;
     } catch (error) {

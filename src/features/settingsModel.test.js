@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { REAL_ROSTER_BACKUP_KEY, STORAGE_KEY } from "../domain/constants.js";
-import { createStarterState } from "../domain";
+import { createSeedState, createStarterState } from "../domain";
 import { translateMessage } from "../i18n";
 import "../i18n/screenTranslations.js";
 import {
@@ -88,11 +88,12 @@ describe("encryption copy", () => {
 
 describe("readable copy from before the account", () => {
   it("counts only a copy that still holds records", () => {
-    const withRecords = { ...createStarterState(), students: [{ id: "s1" }] };
+    const withRecords = createSeedState();
+    delete withRecords.settings.dataVersion;
     expect(hasLegacyBrowserCopy(memoryStorage())).toBe(false);
     expect(hasLegacyBrowserCopy(memoryStorage({ [STORAGE_KEY]: JSON.stringify(createStarterState()) }))).toBe(false);
-    expect(hasLegacyBrowserCopy(memoryStorage({ [REAL_ROSTER_BACKUP_KEY]: "{}" }))).toBe(true);
-    expect(hasLegacyBrowserCopy(memoryStorage({ [STORAGE_KEY]: "not json" }))).toBe(true);
+    expect(hasLegacyBrowserCopy(memoryStorage({ [REAL_ROSTER_BACKUP_KEY]: "{}" }))).toBe(false);
+    expect(hasLegacyBrowserCopy(memoryStorage({ [STORAGE_KEY]: "not json" }))).toBe(false);
     expect(hasLegacyBrowserCopy(memoryStorage({ [STORAGE_KEY]: JSON.stringify(withRecords) }))).toBe(true);
     expect(hasLegacyBrowserCopy(null)).toBe(false);
   });

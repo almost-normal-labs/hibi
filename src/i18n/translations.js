@@ -251,6 +251,8 @@ const EXPLICIT_TRANSLATIONS = Object.freeze({
   "Class record added": "Registro de clase agregado",
   "Backup downloaded": "Respaldo descargado",
   "Backup restored": "Respaldo restaurado",
+  "The local copy could not be verified. Nothing was deleted.":
+    "No se pudo verificar la copia local. No se borró nada.",
   "Old local browser copy removed": "Copia local anterior eliminada",
   "Unassign or move every student before deleting this group.":
     "Desasigna o mueve a todos los alumnos antes de eliminar este grupo.",

@@ -17,6 +17,48 @@ import {
   REAL_ROSTER_MIGRATION_KEY,
 } from "./index.js";
 
+import { clearLegacyBrowserCopy, hasLegacyBrowserCopy } from "./storage.js";
+
+describe("pre-account cleanup", () => {
+  function legacyStorage() {
+    const storage = memoryStorage();
+    const state = createSeedState();
+    delete state.settings.dataVersion;
+    storage.setItem(STORAGE_KEY, JSON.stringify(state));
+    storage.setItem(REAL_ROSTER_BACKUP_KEY, JSON.stringify(state));
+    storage.setItem(REAL_ROSTER_MIGRATION_KEY, "done");
+    return storage;
+  }
+
+  it("removes a validated legacy copy and its migration data", () => {
+    const storage = legacyStorage();
+    expect(clearLegacyBrowserCopy(storage)).toBe(true);
+    for (const key of [STORAGE_KEY, REAL_ROSTER_BACKUP_KEY, REAL_ROSTER_MIGRATION_KEY]) {
+      expect(storage.getItem(key)).toBeNull();
+    }
+  });
+
+  it.each([STORAGE_KEY, REAL_ROSTER_BACKUP_KEY])("rechecks %s before removing any key", (key) => {
+    const state = createSeedState();
+    for (const raw of [
+      "{",
+      "{}",
+      ...[createStarterState().settings.dataVersion, 999, "bad", null].map((dataVersion) =>
+        JSON.stringify({ ...state, settings: { ...state.settings, dataVersion } }),
+      ),
+    ]) {
+      const storage = legacyStorage();
+      expect(hasLegacyBrowserCopy(storage)).toBe(true);
+      storage.setItem(key, raw);
+      const keys = [STORAGE_KEY, REAL_ROSTER_BACKUP_KEY, REAL_ROSTER_MIGRATION_KEY];
+      const before = keys.map(storage.getItem);
+      expect(hasLegacyBrowserCopy(storage)).toBe(false);
+      expect(clearLegacyBrowserCopy(storage)).toBe(false);
+      expect(keys.map(storage.getItem)).toEqual(before);
+    }
+  });
+});
+
 function memoryStorage() {
   const values = new Map();
   return {
